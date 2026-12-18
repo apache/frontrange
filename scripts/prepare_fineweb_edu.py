@@ -17,7 +17,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""Stream a bounded FineWeb-Edu slice into trashpanda's local JSONL contract."""
+"""Stream a bounded FineWeb-Edu slice into frontrange's local JSONL contract."""
 from __future__ import annotations
 
 import argparse
@@ -28,9 +28,9 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from trashpanda.config import MISTRAL_TOKENIZER_NAME, MISTRAL_TOKENIZER_REVISION, RECIPE_NAMES, get_recipe
-from trashpanda.prepare import prepare_splits
-from trashpanda.tokenizer import load_tokenizer
+from frontrange.config import MISTRAL_TOKENIZER_NAME, MISTRAL_TOKENIZER_REVISION, RECIPE_NAMES, get_recipe
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import load_tokenizer
 
 
 def main(argv: list[str] | None = None) -> int:

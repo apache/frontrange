@@ -17,7 +17,7 @@
   under the License.
 -->
 
-# trashpanda container images
+# frontrange container images
 
 The full guide (file layout, image configuration, how `docker run` works, testing,
 publishing to GHCR and Hugging Face, serving with vLLM) is
@@ -30,18 +30,18 @@ publishing to GHCR and Hugging Face, serving with vLLM) is
 
 ```bash
 # build (from the repository root)
-docker build -f docker/Dockerfile --build-arg FLAVOR=pascal -t trashpanda:dev-pascal .
-docker build -f docker/Dockerfile --build-arg FLAVOR=modern -t trashpanda:dev-modern .
+docker build -f docker/Dockerfile --build-arg FLAVOR=pascal -t frontrange:dev-pascal .
+docker build -f docker/Dockerfile --build-arg FLAVOR=modern -t frontrange:dev-modern .
 
 # test on this host
-docker/test-image.sh trashpanda:dev-pascal --data /data/datasets/fw-40m-titanx
-docker/test-image.sh trashpanda:dev-modern --data /data/datasets/fw-40m-titanx --vllm
-docker/test-image.sh trashpanda:dev-pascal --hub-model ata-systems/trashpanda-40m-titanx   # a published model
+docker/test-image.sh frontrange:dev-pascal --data /data/datasets/fw-40m-titanx
+docker/test-image.sh frontrange:dev-modern --data /data/datasets/fw-40m-titanx --vllm
+docker/test-image.sh frontrange:dev-pascal --hub-model ata-systems/trashpanda-40m-titanx   # a published model
 
 # train
 docker run --rm --gpus all --ipc=host --shm-size=8g --user "$(id -u):$(id -g)" -e HOME=/work \
   -v /data/datasets/fw-40m-titanx:/data/prepared:ro -v /data/runs:/runs -v /data/models/huggingface:/hf \
-  trashpanda:dev-pascal python -m trashpanda train --recipe 40m-titanx --data /data/prepared --output /runs/40m-titanx --gpus 2
+  frontrange:dev-pascal python -m frontrange train --recipe 40m-titanx --data /data/prepared --output /runs/40m-titanx --gpus 2
 ```
 
 Files here:

@@ -27,7 +27,7 @@
   control: the GPUs to the card's own curve, the case fans to the BIOS curve.
 
 Run as root (NVML fan control and /sys writes need it):
-    sudo /data/src/trashpanda/.venv/bin/python tp-fans.py            # until Ctrl-C
+    sudo /data/src/frontrange/.venv/bin/python tp-fans.py            # until Ctrl-C
     sudo .../python tp-fans.py --log /data/runs/NAME/fans.csv        # also log every sample
     sudo .../python tp-fans.py --restore                             # just hand everything back
     .../python tp-fans.py --dry-run                                  # print decisions, change nothing (no root)

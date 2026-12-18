@@ -24,7 +24,7 @@ The production recipe uses the fast tokenizer assets from
 `27d67f1b5f57dc0953326b2601d68371d40ea8da`. Acquisition is intentionally
 restricted to `tokenizer.json`, `tokenizer_config.json`, and
 `special_tokens_map.json`; each raw download is checked against the SHA-256
-constants shipped in `src/trashpanda/config.py` before it is loaded.
+constants shipped in `src/frontrange/config.py` before it is loaded.
 
 This is an artifact-specific integrity record, not a license grant. The
 Mistral repository/model-card license and any applicable attribution or

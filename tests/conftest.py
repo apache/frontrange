@@ -87,7 +87,7 @@ def run_command(command: list[str], *, cwd: Path | None = None, timeout: float =
 
 def run_cli(*args: str | Path, cwd: Path | None = None, timeout: float = 120.0, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     """Run the source CLI with bounded capture and useful failures."""
-    return run_command([sys.executable, "-m", "trashpanda", *(str(arg) for arg in args)], cwd=cwd, timeout=timeout, env=env)
+    return run_command([sys.executable, "-m", "frontrange", *(str(arg) for arg in args)], cwd=cwd, timeout=timeout, env=env)
 
 
 @pytest.fixture

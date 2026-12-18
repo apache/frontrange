@@ -24,9 +24,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from trashpanda.federation.evaluate import evaluate_federation
-from trashpanda.federation.runner import compare_baselines, make_demo_config, run_federation
-from trashpanda.evaluate import EvaluationResult
+from frontrange.federation.evaluate import evaluate_federation
+from frontrange.federation.runner import compare_baselines, make_demo_config, run_federation
+from frontrange.evaluate import EvaluationResult
 
 
 pytestmark = pytest.mark.acceptance

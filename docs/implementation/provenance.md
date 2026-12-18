@@ -28,7 +28,7 @@ disclosure rules.
 
 ## Record graph
 
-The lightweight `trashpanda.provenance` package defines versioned JSON records:
+The lightweight `frontrange.provenance` package defines versioned JSON records:
 
 | Record | Captures |
 | --- | --- |
@@ -82,9 +82,9 @@ unauthenticated; a fully rehashed replacement is still not authenticated.
 The CLI is:
 
 ```bash
-trashpanda provenance inspect EXPORT --json
-trashpanda provenance verify EXPORT --json
-trashpanda provenance verify EXPORT --policy policy.json --strict --json
+frontrange provenance inspect EXPORT --json
+frontrange provenance verify EXPORT --json
+frontrange provenance verify EXPORT --policy policy.json --strict --json
 ```
 
 Verification is local-only by default. Missing parent weights, private terms,
@@ -96,12 +96,12 @@ being treated as corruption or approval.
 Policy files are declarative JSON. With no policy, authorization is `not
 evaluated`; with a policy, the result is `allow`, `deny`, or `indeterminate` with
 reason codes. Fictional synthetic permissive/strict examples are available from
-`trashpanda.provenance.policy.example_policy()` and are not project governance.
+`frontrange.provenance.policy.example_policy()` and are not project governance.
 
 Optional Ed25519 detached signatures use the isolated `cryptography` extra:
 
 ```python
-from trashpanda.provenance.signing import sign_manifest
+from frontrange.provenance.signing import sign_manifest
 sign_manifest("export", "private-key.pem", key_id="fictional-synthetic-key")
 ```
 

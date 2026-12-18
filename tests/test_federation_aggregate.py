@@ -20,8 +20,8 @@ import copy
 import pytest
 import torch
 
-from trashpanda.federation.aggregate import aggregate_updates
-from trashpanda.federation.bundles import RoundBundle, UpdateBundle, load_round_bundle, write_round_bundle
+from frontrange.federation.aggregate import aggregate_updates
+from frontrange.federation.bundles import RoundBundle, UpdateBundle, load_round_bundle, write_round_bundle
 
 
 pytestmark = pytest.mark.unit

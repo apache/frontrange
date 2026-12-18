@@ -22,10 +22,10 @@ from pathlib import Path
 import pytest
 import torch
 
-from trashpanda.federation import coordinator as coordinator_module
-from trashpanda.federation.bundles import UpdateBundle, write_update_bundle
-from trashpanda.federation.coordinator import FederationCoordinator
-from trashpanda.federation.runner import make_demo_config
+from frontrange.federation import coordinator as coordinator_module
+from frontrange.federation.bundles import UpdateBundle, write_update_bundle
+from frontrange.federation.coordinator import FederationCoordinator
+from frontrange.federation.runner import make_demo_config
 
 
 pytestmark = pytest.mark.unit

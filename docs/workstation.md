@@ -21,26 +21,26 @@
 
 [Small GPU guide](small-gpu.md) · [Benchmarks](bench.md)
 
-Three scripts in `scripts/` wrap the `trashpanda` commands for a machine you
+Three scripts in `scripts/` wrap the `frontrange` commands for a machine you
 run long jobs on (ours is "Bob": a Xeon E5-2697A v4 with two blower-cooled
 Titan X cards). Run them from the checkout; results go to `/data/runs` and
 `/data/bench`, outside the repo.
 
 | Script | What it does | You start it? |
 | --- | --- | --- |
-| `tp-run.sh` | one training run end to end: data, prepare, train, evaluate, sample, export, verify, then `trashpanda bench` | yes, in `screen` |
+| `tp-run.sh` | one training run end to end: data, prepare, train, evaluate, sample, export, verify, then `frontrange bench` | yes, in `screen` |
 | `tp-bench.sh` | scores every run under `/data/runs` and public baselines the same way, then prints a table and comparisons | yes, in `screen` |
 | `tp-fans.py` | controls the GPU blowers and case fans from temperatures | no: the two scripts above start and stop it |
 
 ```
 tp-run.sh ─┬─ starts tp-fans.py (sudo, once) ─────────────────────────────┐
            ├─ data → prepare → train → evaluate → sample → export → verify │ fans on curves
-           ├─ trashpanda bench on the final checkpoint                     │
+           ├─ frontrange bench on the final checkpoint                     │
            └─ exits ─────────────────────── tp-fans.py hands fans back ────┘
 
 tp-bench.sh ─┬─ refuses to start if anything is using the GPUs
              ├─ starts tp-fans.py (sudo, once) ──────────────────────────────┐
-             ├─ trashpanda bench run, one model per GPU at a time           │ fans on curves
+             ├─ frontrange bench run, one model per GPU at a time           │ fans on curves
              ├─ table.md, compare-*.md                                       │
              └─ exits ──────────────────────── tp-fans.py hands fans back ───┘
 ```
@@ -74,9 +74,9 @@ Samples go to `fans.csv` beside the run (or in `/data/bench`), status lines to
 checkout):
 
 ```bash
-sudo /data/src/trashpanda/.venv/bin/python scripts/tp-fans.py --duration 660 --log ~/burn-fans.csv
-sudo /data/src/trashpanda/.venv/bin/python scripts/tp-fans.py --restore     # hand everything back now
-/data/src/trashpanda/.venv/bin/python scripts/tp-fans.py --dry-run          # print decisions, change nothing
+sudo /data/src/frontrange/.venv/bin/python scripts/tp-fans.py --duration 660 --log ~/burn-fans.csv
+sudo /data/src/frontrange/.venv/bin/python scripts/tp-fans.py --restore     # hand everything back now
+/data/src/frontrange/.venv/bin/python scripts/tp-fans.py --dry-run          # print decisions, change nothing
 ```
 
 It needs `nvidia-ml-py` in that Python (`uv pip install nvidia-ml-py`).
@@ -84,7 +84,7 @@ It needs `nvidia-ml-py` in that Python (`uv pip install nvidia-ml-py`).
 ## Training
 
 ```bash
-cd /data/src/trashpanda && screen -S train
+cd /data/src/frontrange && screen -S train
 scripts/tp-run.sh --size 40m --tokens 100M --data mix --runner venv --name trial-40m
 scripts/tp-run.sh --name trial-40m          # resume after a stop
 scripts/tp-run.sh --size 40m ... --train-seed 2 --name trial-40m-seed2   # same recipe, another seed
@@ -134,7 +134,7 @@ scripts/tp-run.sh --size cogcore --data apache --apache-from /data/datasets/raw/
 ## Benchmarking
 
 ```bash
-cd /data/src/trashpanda && screen -S bench
+cd /data/src/frontrange && screen -S bench
 scripts/tp-bench.sh                                   # all runs + baselines, about 45 min on Bob
 scripts/tp-bench.sh --no-baselines --tasks quick,heldout-bpb   # a five-minute look
 scripts/tp-bench.sh --runs "trial-40m" --redo         # score one run again
@@ -142,7 +142,7 @@ scripts/tp-bench.sh --runs "trial-40m" --redo         # score one run again
 
 Results go to `/data/bench`: one folder per model, `table.md` side by side,
 and `compare-*.md` paired differences. Retrain one recipe with two more seeds,
-then `trashpanda bench noise` gives the noise floor for `bench compare --noise`
+then `frontrange bench noise` gives the noise floor for `bench compare --noise`
 ([bench.md](bench.md)).
 
 ## Checking the hardware
@@ -160,6 +160,6 @@ and `sudo dmesg | grep -i xid` should print nothing.
 
 ## Paths
 
-Defaults are for one workstation: the repo at `/data/src/trashpanda`, runs in
+Defaults are for one workstation: the repo at `/data/src/frontrange`, runs in
 `/data/runs`, datasets in `/data/datasets`, models in `/data/models`. Move them
 with `TP_REPO`, `TP_PY`, `TP_RUNS`, `TP_DATASETS`, `HF_HOME`.

@@ -25,14 +25,14 @@ if importlib.util.find_spec("torch") is None or importlib.util.find_spec("transf
 
 import torch
 
-from trashpanda.checkpoint import list_checkpoints
-from trashpanda.data import SequenceReader
-from trashpanda.evaluate import evaluate
-from trashpanda.evaluate import sample_text
-from trashpanda.export import export_checkpoint
-from trashpanda.prepare import prepare_splits
-from trashpanda.tokenizer import TinyWordLevelTokenizer
-from trashpanda.train import train
+from frontrange.checkpoint import list_checkpoints
+from frontrange.data import SequenceReader
+from frontrange.evaluate import evaluate
+from frontrange.evaluate import sample_text
+from frontrange.export import export_checkpoint
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import TinyWordLevelTokenizer
+from frontrange.train import train
 
 pytestmark = pytest.mark.acceptance
 
@@ -49,7 +49,7 @@ def _dataset(tmp_path):
 
 @pytest.mark.parametrize("architecture", ["llama", "gpt2", "qwen3"])
 def test_tiny_train_resume_evaluate_export(tmp_path, architecture):
-    from trashpanda.config import model_recipe
+    from frontrange.config import model_recipe
 
     config = model_recipe("tiny", architecture)
     dataset, validation = _dataset(tmp_path)

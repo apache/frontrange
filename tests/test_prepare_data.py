@@ -17,9 +17,9 @@
 
 import json
 
-from trashpanda.data import PCG64Sampler, SequenceReader
-from trashpanda.prepare import prepare_splits
-from trashpanda.tokenizer import TinyWordLevelTokenizer
+from frontrange.data import PCG64Sampler, SequenceReader
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import TinyWordLevelTokenizer
 
 import pytest
 

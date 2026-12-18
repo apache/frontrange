@@ -23,7 +23,7 @@
 
 ## Evaluation and samples
 
-[`evaluate.py`](../../src/trashpanda/evaluate.py) runs inference-mode loss evaluation
+[`evaluate.py`](../../src/frontrange/evaluate.py) runs inference-mode loss evaluation
 without gradients, counts shifted prediction targets, and reports mean loss and
 perplexity. The CLI accepts batch size and an optional maximum number of batches.
 Sampling supports a seed, temperature, top-k, and generation length with an
@@ -41,7 +41,7 @@ in #1. The optional production driver evaluates and samples after training retur
 
 ## Native Hugging Face export
 
-[`export_hf()`](../../src/trashpanda/export.py) uses the model's standard
+[`export_hf()`](../../src/frontrange/export.py) uses the model's standard
 `save_pretrained(..., safe_serialization=True)` and the tokenizer's
 `save_pretrained()`. It enables generation caching and refuses an existing export
 directory. Resulting native model/tokenizer files do not require custom remote
@@ -60,7 +60,7 @@ tokenizer in its local cache; it does not reconstruct tokenizer files from a `.p
 checkpoint. Preserve those assets separately until the self-contained artifact
 contract is implemented.
 
-[`compare_export()`](../../src/trashpanda/export.py) checks an export against its
+[`compare_export()`](../../src/frontrange/export.py) checks an export against its
 checkpoint the way a Hugging Face consumer would load it: `AutoModelForCausalLM` and
 `AutoTokenizer` from the export folder only, then logits on a prompt (within 1e-4)
 and greedy generation (token for token). [`scripts/run_export.py`](../../scripts/run_export.py)

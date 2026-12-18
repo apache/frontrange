@@ -27,8 +27,8 @@ The supported adapters construct Transformers causal-LM classes from random
 initialization; they do not load pretrained models. `tiny` defaults to
 `LlamaForCausalLM`, while `--model gpt2` selects `GPT2LMHeadModel` for the tiny
 recipe. `300m-a100` remains the fixed Llama recipe. Source:
-[`model.py`](../../src/trashpanda/model.py),
-[`config.py`](../../src/trashpanda/config.py).
+[`model.py`](../../src/frontrange/model.py),
+[`config.py`](../../src/frontrange/config.py).
 
 | Setting | tiny | 300m-a100 |
 | --- | --- | --- |
@@ -54,17 +54,17 @@ passes—not 6B unique source tokens.
 devices in one process and sums their gradients on the first; sampler order,
 accounting, and checkpoints are those of a single-device run. It is CPU-tested by
 device emulation and not yet validated on multi-GPU hardware. See
-[`parallel.py`](../../src/trashpanda/parallel.py) and the
+[`parallel.py`](../../src/frontrange/parallel.py) and the
 [small GPU guide](../small-gpu.md#two-or-more-gpus-in-one-machine).
 
 `--config` accepts only `token_budget`, `microbatch_size`, `learning_rate`, and
-`repeat_data`. See [`config.py`](../../src/trashpanda/config.py) for constraints.
+`repeat_data`. See [`config.py`](../../src/frontrange/config.py) for constraints.
 Current CLI defaults to the tiny Llama recipe; select `--model gpt2` for the tiny
 GPT-2 adapter or select the production recipe explicitly.
 
 ## What a normal checkpoint stores
 
-[`save_checkpoint()`](../../src/trashpanda/checkpoint.py) saves a
+[`save_checkpoint()`](../../src/frontrange/checkpoint.py) saves a
 `trashpanda.checkpoint.v1` `.pt` file with:
 
 - model tensors and AdamW optimizer state;

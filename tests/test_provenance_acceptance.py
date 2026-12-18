@@ -22,13 +22,13 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from trashpanda.checkpoint import list_checkpoints
-from trashpanda.config import model_recipe
-from trashpanda.data import SequenceReader
-from trashpanda.export import export_checkpoint
-from trashpanda.provenance import inspect_bundle, verify_bundle
-from trashpanda.tokenizer import TinyWordLevelTokenizer
-from trashpanda.train import train
+from frontrange.checkpoint import list_checkpoints
+from frontrange.config import model_recipe
+from frontrange.data import SequenceReader
+from frontrange.export import export_checkpoint
+from frontrange.provenance import inspect_bundle, verify_bundle
+from frontrange.tokenizer import TinyWordLevelTokenizer
+from frontrange.train import train
 
 from .helpers import make_prepared_fixture
 

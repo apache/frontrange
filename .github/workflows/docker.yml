@@ -79,7 +79,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/main ]]; then
             tags="$tags,$image:main-${{ matrix.flavor }}"
           fi
-          echo "local=trashpanda:ci-${{ matrix.flavor }}" >> "$GITHUB_OUTPUT"
+          echo "local=frontrange:ci-${{ matrix.flavor }}" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -103,10 +103,10 @@ jobs:
           # Run as the runner's user, as on GPU hosts, so files written to the
           # mounted folder stay readable by later steps.
           RUN="docker run --rm --user $(id -u):$(id -g) -e HOME=/work -e CUDA_VISIBLE_DEVICES="
-          $RUN -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -w /opt/trashpanda ${{ steps.tags.outputs.local }} \
+          $RUN -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -w /opt/frontrange ${{ steps.tags.outputs.local }} \
             python -m pytest -q -p no:cacheprovider -m "unit or acceptance"
           $RUN -v "$PWD/out:/out" ${{ steps.tags.outputs.local }} \
-            python /opt/trashpanda/docker/tests/e2e.py --mode tiny --out /out/e2e-tiny
+            python /opt/frontrange/docker/tests/e2e.py --mode tiny --out /out/e2e-tiny
 
       - name: Upload test report
         if: always()

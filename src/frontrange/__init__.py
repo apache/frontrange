@@ -15,7 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""trashpanda: deterministic small causal-LM training from JSONL to native HF."""
+"""frontrange: deterministic small causal-LM training from JSONL to native HF."""
 from .config import (
     Config,
     DataConfig,

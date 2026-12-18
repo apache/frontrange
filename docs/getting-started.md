@@ -69,14 +69,14 @@ for name, documents, words, offset in (
 print(root)
 PY
 
-python -m trashpanda prepare --recipe tiny \
+python -m frontrange prepare --recipe tiny \
   --train "$DEMO/train.jsonl" --validation "$DEMO/validation.jsonl" \
   --output "$DEMO/prepared"
 
-python -m trashpanda train --recipe tiny \
+python -m frontrange train --recipe tiny \
   --data "$DEMO/prepared" --output "$DEMO/run" --max-steps 3
 
-python -m trashpanda train --recipe tiny \
+python -m frontrange train --recipe tiny \
   --data "$DEMO/prepared" --output "$DEMO/run" \
   --resume "$DEMO/run/checkpoint-00000003.pt"
 ```
@@ -91,12 +91,12 @@ supports the tiny recipe only; when resuming, the checkpoint supplies the model
 identity, so `--model` is not required on the second command:
 
 ```bash
-python -m trashpanda prepare --model gpt2 --recipe tiny \
+python -m frontrange prepare --model gpt2 --recipe tiny \
   --train "$DEMO/train.jsonl" --validation "$DEMO/validation.jsonl" \
   --output "$DEMO/prepared-gpt2"
-python -m trashpanda train --model gpt2 --recipe tiny \
+python -m frontrange train --model gpt2 --recipe tiny \
   --data "$DEMO/prepared-gpt2" --output "$DEMO/run-gpt2" --max-steps 3
-python -m trashpanda train --data "$DEMO/prepared-gpt2" \
+python -m frontrange train --data "$DEMO/prepared-gpt2" \
   --output "$DEMO/run-gpt2" --resume "$DEMO/run-gpt2/checkpoint-00000003.pt"
 ```
 
@@ -106,15 +106,15 @@ See [recovery limitations](implementation/training.md) before relying on it.
 ## Evaluate, sample, and export
 
 ```bash
-python -m trashpanda evaluate \
+python -m frontrange evaluate \
   --checkpoint "$DEMO/run/checkpoint-00000006.pt" \
   --data "$DEMO/prepared" --max-batches 2
 
-python -m trashpanda sample \
+python -m frontrange sample \
   --checkpoint "$DEMO/run/checkpoint-00000006.pt" \
   --prompt 'w0 w1' --max-new-tokens 8 --seed 42
 
-python -m trashpanda export \
+python -m frontrange export \
   --checkpoint "$DEMO/run/checkpoint-00000006.pt" \
   --output "$DEMO/export"
 
@@ -162,10 +162,10 @@ for verification.
 ```bash
 export PROVENANCE_DEMO="$(mktemp -d)/export"
 python scripts/provenance_demo.py "$PROVENANCE_DEMO"
-python -m trashpanda provenance inspect "$PROVENANCE_DEMO" --json
-python -m trashpanda provenance verify "$PROVENANCE_DEMO" --json
+python -m frontrange provenance inspect "$PROVENANCE_DEMO" --json
+python -m frontrange provenance verify "$PROVENANCE_DEMO" --json
 cp -a "$PROVENANCE_DEMO" "${PROVENANCE_DEMO}.relocated"
-python -m trashpanda provenance verify "${PROVENANCE_DEMO}.relocated" --json
+python -m frontrange provenance verify "${PROVENANCE_DEMO}.relocated" --json
 ```
 
 The default result should report valid schema and payload integrity, complete

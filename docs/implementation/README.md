@@ -27,14 +27,14 @@ organizational supply-chain assurances are separate claims.
 
 | Boundary | Source | Details |
 | --- | --- | --- |
-| CLI and recipes | [`cli.py`](../../src/trashpanda/cli.py), [`config.py`](../../src/trashpanda/config.py) | [Quickstart](../getting-started.md), [training](training.md) |
-| Tokenizer and input preparation | [`tokenizer.py`](../../src/trashpanda/tokenizer.py), [`prepare.py`](../../src/trashpanda/prepare.py) | [Data](data.md) |
-| Dataset reader and sampler | [`data.py`](../../src/trashpanda/data.py) | [Data](data.md), [recovery](training.md) |
-| Model and training loop | [`model.py`](../../src/trashpanda/model.py), [`train.py`](../../src/trashpanda/train.py) | [Training](training.md) |
-| State persistence | [`checkpoint.py`](../../src/trashpanda/checkpoint.py) | [Recovery and limitations](training.md) |
-| Evaluation and native HF files | [`evaluate.py`](../../src/trashpanda/evaluate.py), [`export.py`](../../src/trashpanda/export.py) | [Evaluation/export](export.md) |
-| Metadata across these boundaries | `trashpanda.provenance`, manifests, checkpoint payloads, metrics | [Portable provenance](provenance.md) |
-| Local federation protocol | `trashpanda.federation.config`, `bundles`, `participant`, `aggregate`, `coordinator`, `runner` | [Federation implementation](federation.md), [Federation quickstart](../getting-started-federation.md) |
+| CLI and recipes | [`cli.py`](../../src/frontrange/cli.py), [`config.py`](../../src/frontrange/config.py) | [Quickstart](../getting-started.md), [training](training.md) |
+| Tokenizer and input preparation | [`tokenizer.py`](../../src/frontrange/tokenizer.py), [`prepare.py`](../../src/frontrange/prepare.py) | [Data](data.md) |
+| Dataset reader and sampler | [`data.py`](../../src/frontrange/data.py) | [Data](data.md), [recovery](training.md) |
+| Model and training loop | [`model.py`](../../src/frontrange/model.py), [`train.py`](../../src/frontrange/train.py) | [Training](training.md) |
+| State persistence | [`checkpoint.py`](../../src/frontrange/checkpoint.py) | [Recovery and limitations](training.md) |
+| Evaluation and native HF files | [`evaluate.py`](../../src/frontrange/evaluate.py), [`export.py`](../../src/frontrange/export.py) | [Evaluation/export](export.md) |
+| Metadata across these boundaries | `frontrange.provenance`, manifests, checkpoint payloads, metrics | [Portable provenance](provenance.md) |
+| Local federation protocol | `frontrange.federation.config`, `bundles`, `participant`, `aggregate`, `coordinator`, `runner` | [Federation implementation](federation.md), [Federation quickstart](../getting-started-federation.md) |
 
 ## Validation boundaries
 

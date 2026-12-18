@@ -148,7 +148,7 @@ def example_policy(*, strict: bool = False) -> dict[str, Any]:
         "on_unknown": "deny" if strict else "indeterminate",
         "disallowed_source_ids": [],
         "intended_use": "synthetic-evaluation" if strict else None,
-        "notice": "Example only; not a Trashpanda governance recommendation.",
+        "notice": "Example only; not a Front Range governance recommendation.",
     }
 
 

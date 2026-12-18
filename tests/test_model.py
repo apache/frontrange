@@ -19,14 +19,14 @@ import importlib.util
 
 import pytest
 
-from trashpanda.config import ModelConfig, get_recipe, model_recipe
+from frontrange.config import ModelConfig, get_recipe, model_recipe
 
 if importlib.util.find_spec("torch") is None or importlib.util.find_spec("transformers") is None:
     pytest.skip("PyTorch/transformers are not installed in this environment", allow_module_level=True)
 
 import torch
 
-from trashpanda.model import build_model, count_parameters
+from frontrange.model import build_model, count_parameters
 
 pytestmark = pytest.mark.unit
 

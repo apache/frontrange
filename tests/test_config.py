@@ -17,7 +17,7 @@
 
 import pytest
 
-from trashpanda.config import RECIPE_NAMES, _recipes, config_from_dict, get_recipe, load_config, model_recipe, resolve_training_config
+from frontrange.config import RECIPE_NAMES, _recipes, config_from_dict, get_recipe, load_config, model_recipe, resolve_training_config
 
 pytestmark = pytest.mark.unit
 
@@ -123,7 +123,7 @@ def test_model_selection_is_explicit_and_round_trips():
 
 def test_seed_override_for_noise_floor_runs():
     import pytest as _pytest
-    from trashpanda.config import resolve_training_config
+    from frontrange.config import resolve_training_config
 
     config = resolve_training_config("40m-titanx", {"seed": 7})
     assert config.training.seed == 7

@@ -19,7 +19,7 @@ import json
 
 import pytest
 
-from trashpanda.cli import _main, build_parser
+from frontrange.cli import _main, build_parser
 
 pytestmark = pytest.mark.unit
 

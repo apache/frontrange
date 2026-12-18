@@ -37,7 +37,7 @@ from .tokenizer import TinyWordLevelTokenizer, load_tokenizer
 NOISE_K = 1.96 * 2 ** 0.5   # 95% for the difference of two single runs, given the seed SD
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="trashpanda", description="Deterministic CPU/GPU causal-LM training")
+    parser = argparse.ArgumentParser(prog="frontrange", description="Deterministic CPU/GPU causal-LM training")
     commands = parser.add_subparsers(dest="command", required=True)
     from .cognition.cli import register as register_cognition
     register_cognition(commands)
@@ -218,7 +218,7 @@ def _tokenizer_from_checkpoint(payload: Any, config: Any) -> Any | None:
         return None
     import tempfile
 
-    with tempfile.TemporaryDirectory(prefix="trashpanda-tokenizer-") as temp:
+    with tempfile.TemporaryDirectory(prefix="frontrange-tokenizer-") as temp:
         root = Path(temp)
         for name, content in files.items():
             relative = Path(str(name))
@@ -308,11 +308,11 @@ def _bench(args: Any) -> int:
     raise AssertionError(args.bench_command)
 
 
-MEMORY_FRACTION_ENV = "TRASHPANDA_CUDA_MEMORY_FRACTION"
+MEMORY_FRACTION_ENV = "FRONTRANGE_CUDA_MEMORY_FRACTION"
 
 
 def parse_memory_fraction(value: str | None) -> float | None:
-    """Parse TRASHPANDA_CUDA_MEMORY_FRACTION: a share of each GPU's memory,
+    """Parse FRONTRANGE_CUDA_MEMORY_FRACTION: a share of each GPU's memory,
     0 < f <= 1, or unset/empty for no cap."""
     if value is None or value.strip() == "":
         return None
@@ -342,7 +342,7 @@ def apply_memory_fraction(environ: Any = None) -> float | None:
     if torch.cuda.is_available():
         for index in range(torch.cuda.device_count()):
             torch.cuda.set_per_process_memory_fraction(fraction, index)
-        print(f"trashpanda: capping GPU memory at {fraction:.0%} of each device ({MEMORY_FRACTION_ENV})", file=sys.stderr)
+        print(f"frontrange: capping GPU memory at {fraction:.0%} of each device ({MEMORY_FRACTION_ENV})", file=sys.stderr)
     return fraction
 
 
@@ -507,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit:
         raise
     except (ValueError, FileNotFoundError, RuntimeError, OSError) as exc:
-        print(f"trashpanda: error: {exc}", file=sys.stderr)
+        print(f"frontrange: error: {exc}", file=sys.stderr)
         return 2
 
 

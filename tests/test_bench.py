@@ -22,7 +22,7 @@ import random
 
 import pytest
 
-from trashpanda.bench import code_pairs, stats
+from frontrange.bench import code_pairs, stats
 
 
 # ------------------------------------------------------------------ statistics (no torch needed)
@@ -133,13 +133,13 @@ needs_torch = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def tiny_run(tmp_path_factory):
-    from trashpanda.checkpoint import list_checkpoints
-    from trashpanda.config import model_recipe
-    from trashpanda.data import SequenceReader
-    from trashpanda.export import export_checkpoint
-    from trashpanda.prepare import prepare_splits
-    from trashpanda.tokenizer import TinyWordLevelTokenizer
-    from trashpanda.train import train
+    from frontrange.checkpoint import list_checkpoints
+    from frontrange.config import model_recipe
+    from frontrange.data import SequenceReader
+    from frontrange.export import export_checkpoint
+    from frontrange.prepare import prepare_splits
+    from frontrange.tokenizer import TinyWordLevelTokenizer
+    from frontrange.train import train
 
     root = tmp_path_factory.mktemp("bench")
     train_files, val_files = [], []
@@ -160,7 +160,7 @@ def tiny_run(tmp_path_factory):
 
 @needs_torch
 def test_checkpoint_and_export_score_identically(tiny_run):
-    from trashpanda.bench.scoring import load_scorer
+    from frontrange.bench.scoring import load_scorer
 
     _root, _data, checkpoint, export = tiny_run
     native = load_scorer(str(checkpoint))
@@ -179,7 +179,7 @@ def test_checkpoint_and_export_score_identically(tiny_run):
 
 @needs_torch
 def test_batched_scoring_matches_one_at_a_time(tiny_run):
-    from trashpanda.bench.scoring import load_scorer
+    from frontrange.bench.scoring import load_scorer
 
     _root, _data, checkpoint, _export = tiny_run
     scorer = load_scorer(str(checkpoint), batch_size=8)
@@ -193,9 +193,9 @@ def test_batched_scoring_matches_one_at_a_time(tiny_run):
 
 @needs_torch
 def test_multiple_choice_task_records(tiny_run):
-    from trashpanda.bench.runner import aggregate
-    from trashpanda.bench.scoring import load_scorer
-    from trashpanda.bench.tasks import MultipleChoice
+    from frontrange.bench.runner import aggregate
+    from frontrange.bench.scoring import load_scorer
+    from frontrange.bench.tasks import MultipleChoice
 
     class Toy(MultipleChoice):
         name = "toy"
@@ -215,7 +215,7 @@ def test_multiple_choice_task_records(tiny_run):
 
 @needs_torch
 def test_run_compare_noise_and_table(tiny_run):
-    from trashpanda.bench import runner
+    from frontrange.bench import runner
 
     root, data, checkpoint, export = tiny_run
     a = runner.run(str(checkpoint), ["quick", "heldout-bpb"], root / "res-a", limit=24, options={"data": data})
@@ -238,7 +238,7 @@ def test_run_compare_noise_and_table(tiny_run):
 
 @needs_torch
 def test_cli_bench_run(tiny_run, tmp_path):
-    from trashpanda.cli import main
+    from frontrange.cli import main
 
     _root, data, checkpoint, _export = tiny_run
     code = main(["bench", "run", "--model", str(checkpoint.parent), "--tasks", "code-pairs,heldout-bpb", "--data", str(data), "--limit", "12", "--output", str(tmp_path / "out")])
@@ -261,9 +261,9 @@ FAKE_ROWS = {
 
 @needs_torch
 def test_public_dataset_tasks_parse_real_row_shapes(tiny_run, monkeypatch):
-    from trashpanda.bench import tasks
-    from trashpanda.bench.runner import aggregate
-    from trashpanda.bench.scoring import load_scorer
+    from frontrange.bench import tasks
+    from frontrange.bench.runner import aggregate
+    from frontrange.bench.scoring import load_scorer
 
     def fake_load(repo, config, split, *, limit, record):
         record.update({"dataset": repo, "config": config, "split": split, "revision": "fake", "rows": len(FAKE_ROWS[repo])})
@@ -291,8 +291,8 @@ def test_public_dataset_tasks_parse_real_row_shapes(tiny_run, monkeypatch):
 
 @needs_torch
 def test_heldout_drops_sources_the_model_trained_on(tiny_run, tmp_path):
-    from trashpanda.bench.scoring import load_scorer
-    from trashpanda.bench.tasks import HeldoutBpb
+    from frontrange.bench.scoring import load_scorer
+    from frontrange.bench.tasks import HeldoutBpb
 
     _root, data, checkpoint, _export = tiny_run
     from pathlib import Path
@@ -312,7 +312,7 @@ def test_heldout_drops_sources_the_model_trained_on(tiny_run, tmp_path):
 
 
 def test_seen_source_matching_keeps_dataset_selections_apart():
-    from trashpanda.bench.tasks import _base
+    from frontrange.bench.tasks import _base
 
     assert _base("github:apache/kafka@abc") == _base("github:apache/kafka@def")
     assert _base("hf:HuggingFaceFW/fineweb-edu/sample-10BT@rev:train") != _base("hf:HuggingFaceFW/fineweb-edu/sample-10BT@rev:validation")
@@ -335,7 +335,7 @@ def test_code_pairs_cover_24_kinds_and_python_bugs_are_real():
 
 
 def test_noise_threshold_is_for_two_single_runs():
-    from trashpanda import cli
+    from frontrange import cli
     assert abs(cli.NOISE_K - 2.7719) < 1e-3
     args = cli.build_parser().parse_args(["bench", "compare", "a", "b", "--noise", "n.json"])
     assert args.noise_k == cli.NOISE_K

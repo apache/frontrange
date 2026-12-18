@@ -25,7 +25,7 @@ pytestmark = pytest.mark.unit
 
 
 def decision(losses, **overrides):
-    notebook = Path(__file__).resolve().parents[1] / "examples" / "trashpanda_colab.ipynb"
+    notebook = Path(__file__).resolve().parents[1] / "examples" / "frontrange_colab.ipynb"
     cell = next(c for c in json.loads(notebook.read_text())["cells"] if c["id"] == "stopping")
     namespace = {}
     exec("".join(cell["source"]), namespace)

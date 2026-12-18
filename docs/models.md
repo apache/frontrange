@@ -35,9 +35,9 @@ implemented together.
 For example, select GPT-2 while preparing and training the tiny fixture:
 
 ```bash
-trashpanda prepare --model gpt2 --recipe tiny \
+frontrange prepare --model gpt2 --recipe tiny \
   --train train.jsonl --validation validation.jsonl --output prepared-gpt2/
-trashpanda train --model gpt2 --recipe tiny \
+frontrange train --model gpt2 --recipe tiny \
   --data prepared-gpt2/ --output run-gpt2/ --tokens 744
 ```
 

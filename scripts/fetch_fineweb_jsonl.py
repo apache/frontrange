@@ -21,7 +21,7 @@
 
 Unlike prepare_fineweb_edu.py, this stops at JSONL so FineWeb text can be mixed
 with other sources (for example collect_apache_repos.py output) in one
-`trashpanda prepare` call, each input keeping its own provenance record.
+`frontrange prepare` call, each input keeping its own provenance record.
 
 Output: OUT/train.jsonl, OUT/validation.jsonl,
         OUT/descriptor-train.json, OUT/descriptor-validation.json

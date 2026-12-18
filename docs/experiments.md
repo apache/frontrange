@@ -117,8 +117,8 @@ In a Colab runtime manually configured for **A100 GPU**, install the pinned chec
 and dependencies, then run:
 
 ```bash
-!git clone <authorized-checkout-url> /content/trashpanda
-%cd /content/trashpanda
+!git clone <authorized-checkout-url> /content/frontrange
+%cd /content/frontrange
 !pip install -e '.[datasets]'
 !python scripts/run_a100_production.py --root /content/fineweb-benchmark --prepare --max-steps 2
 !python scripts/validate_recovery.py \\

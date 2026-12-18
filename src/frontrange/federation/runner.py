@@ -87,7 +87,7 @@ def run_federation(config: FederationConfig, output_dir: str | Path, *, resume: 
                     if bundle.exists():
                         coordinator.accept_update(bundle)
                         continue
-                    command = [sys.executable, "-m", "trashpanda.federation.worker", "--config", str(output / "config.json"), "--round", str(round_path), "--participant", participant.participant_id, "--private", str(private), "--output", str(bundle)]
+                    command = [sys.executable, "-m", "frontrange.federation.worker", "--config", str(output / "config.json"), "--round", str(round_path), "--participant", participant.participant_id, "--private", str(private), "--output", str(bundle)]
                     if fail_participant == participant.participant_id and fail_after_steps is not None:
                         command.extend(["--fail-after-steps", str(fail_after_steps)])
                     environment = dict(os.environ)
@@ -137,9 +137,9 @@ def compare_baselines(run_dir: str | Path) -> dict[str, Any]:
         private = baseline_root / f"local-{participant.participant_id}-private"
         update_path = baseline_root / f"local-{participant.participant_id}-update"
         train_local_round(local_round, local_config, participant, private, update_path)
-        update = __import__("trashpanda.federation.bundles", fromlist=["load_update_bundle"]).load_update_bundle(update_path)
+        update = __import__("frontrange.federation.bundles", fromlist=["load_update_bundle"]).load_update_bundle(update_path)
         validation = SequenceReader(Path(participant.data_dir), split="validation")
-        model = __import__("trashpanda.model", fromlist=["build_model"]).build_model(config.model_config.model, seed=config.seed)
+        model = __import__("frontrange.model", fromlist=["build_model"]).build_model(config.model_config.model, seed=config.seed)
         model.load_state_dict(update.state)
         result = evaluate(model, validation, max_batches=2)
         rows.append({"name": f"local-only-{participant.participant_id}", "targets": update.target_count, "validation_tokens": result.tokens, "loss": result.loss, "perplexity": result.perplexity})
@@ -154,8 +154,8 @@ def compare_baselines(run_dir: str | Path) -> dict[str, Any]:
     pooled_update_path = baseline_root / "pooled-update"
     pooled_config = replace(config, rounds=1, local_steps=pooled_steps)
     train_local_round(pooled_round, pooled_config, pooled_participant, baseline_root / "pooled-private", pooled_update_path)
-    pooled_update = __import__("trashpanda.federation.bundles", fromlist=["load_update_bundle"]).load_update_bundle(pooled_update_path)
-    pooled_model = __import__("trashpanda.model", fromlist=["build_model"]).build_model(config.model_config.model, seed=config.seed)
+    pooled_update = __import__("frontrange.federation.bundles", fromlist=["load_update_bundle"]).load_update_bundle(pooled_update_path)
+    pooled_model = __import__("frontrange.model", fromlist=["build_model"]).build_model(config.model_config.model, seed=config.seed)
     pooled_model.load_state_dict(pooled_update.state)
     pooled_validation = SequenceReader(pooled_dir, split="validation")
     pooled_result = evaluate(pooled_model, pooled_validation, max_batches=4)

@@ -31,13 +31,13 @@ from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 from transformers import PreTrainedTokenizerFast
 
-from trashpanda.checkpoint import _register_safe_checkpoint_globals
-from trashpanda.cli import _checkpoint_model, _main, _tokenizer_from_checkpoint
-from trashpanda.config import DataConfig, get_recipe
-from trashpanda.data import SequenceReader
-from trashpanda.prepare import prepare_splits
-from trashpanda.tokenizer import TinyWordLevelTokenizer, load_tokenizer
-from trashpanda.train import train
+from frontrange.checkpoint import _register_safe_checkpoint_globals
+from frontrange.cli import _checkpoint_model, _main, _tokenizer_from_checkpoint
+from frontrange.config import DataConfig, get_recipe
+from frontrange.data import SequenceReader
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import TinyWordLevelTokenizer, load_tokenizer
+from frontrange.train import train
 
 from .helpers import make_prepared_fixture
 

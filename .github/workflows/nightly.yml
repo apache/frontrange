@@ -59,7 +59,7 @@ jobs:
           TRANSFORMERS_OFFLINE: '1'
           OMP_NUM_THREADS: '1'
           MKL_NUM_THREADS: '1'
-          TRASHPANDA_EXTENDED_SEED: '17'
+          FRONTRANGE_EXTENDED_SEED: '17'
       - name: Capture environment and upload evidence
         if: always()
         run: python -m pip freeze > test-results/pip-freeze.txt

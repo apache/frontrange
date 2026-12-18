@@ -179,7 +179,7 @@ def raw_file_hashes(directory: str | Path) -> dict[str, str]:
 
 
 def tokenizer_snapshot(tokenizer: Any) -> TokenizerSnapshot:
-    file_hashes = getattr(tokenizer, "trashpanda_file_hashes", None)
+    file_hashes = getattr(tokenizer, "frontrange_file_hashes", None)
     return TokenizerSnapshot(
         name=str(getattr(tokenizer, "name_or_path", getattr(tokenizer, "name", "unknown"))),
         revision=str(getattr(tokenizer, "revision", "local")),
@@ -199,7 +199,7 @@ def _download_pinned_assets(name: str, revision: str, *, cache_dir: str | Path |
         from huggingface_hub import hf_hub_download
     except ImportError as exc:
         raise RuntimeError("huggingface_hub is required for tokenizer acquisition") from exc
-    target = Path(cache_dir) if cache_dir is not None else Path(tempfile.mkdtemp(prefix="trashpanda-tokenizer-"))
+    target = Path(cache_dir) if cache_dir is not None else Path(tempfile.mkdtemp(prefix="frontrange-tokenizer-"))
     target.mkdir(parents=True, exist_ok=True)
     for filename, expected in MISTRAL_TOKENIZER_FILE_HASHES.items():
         downloaded = Path(hf_hub_download(name, filename=filename, revision=revision, cache_dir=str(target)))
@@ -280,7 +280,7 @@ def load_tokenizer(
     # snapshot, so its file bytes need not equal the raw Hub blobs used for
     # the pinned revision.  Preserve local hashes; raw acquisition is checked
     # by _download_pinned_assets before loading.
-    setattr(tokenizer, "trashpanda_file_hashes", local_hashes or dict(MISTRAL_TOKENIZER_FILE_HASHES))
+    setattr(tokenizer, "frontrange_file_hashes", local_hashes or dict(MISTRAL_TOKENIZER_FILE_HASHES))
     if tokenizer_sha256 and _snapshot_hash(tokenizer) != tokenizer_sha256:
         raise ValueError("tokenizer snapshot hash mismatch")
     return tokenizer

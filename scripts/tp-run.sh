@@ -17,7 +17,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# tp-run.sh: one command for an end-to-end trashpanda run on Bob.
+# tp-run.sh: one command for an end-to-end frontrange run on Bob.
 #
 #   data (Apache repos and/or FineWeb-Edu) -> prepare -> train (fans controlled)
 #   -> evaluate -> sample -> export -> provenance verify -> export check -> summary
@@ -49,14 +49,14 @@
 #                              a run's saved copy (/data/runs/NAME/apache-source). Sets
 #                              --apache-repos and --seed, and rebuilds the raw folder if missing.
 #   --dataset DIR              use an already prepared dataset, skip the data stages
-#   --runner docker|venv       where trashpanda runs                   [docker]
+#   --runner docker|venv       where frontrange runs                   [docker]
 #   --image REF                [ghcr.io/apache/frontrange:main-pascal]
 #   --gpus N                   [all GPUs nvidia-smi sees]
 #   --microbatch N             per-GPU microbatch                      [recipe default]
 #   --max-steps N              stop training after N optimizer steps (quick tests)
 #   --train-seed N             training seed (init and data order); repeat a run with
 #                              2-3 seeds to measure the noise floor  [recipe seed]
-#   --bench SUITE|off          score the final model with `trashpanda bench`  [standard]
+#   --bench SUITE|off          score the final model with `frontrange bench`  [standard]
 #   --fans on|max|off          on: temperature curves; max: blowers >=90%, case fans flat out [on]
 #   --publish REPO             also publish the export to this Hugging Face repo (opt-in)
 #   --name NAME                run name, under /data/runs              [SIZE-DATA-date]
@@ -67,7 +67,7 @@
 # TP_DATASETS, HF_HOME, DOCKER (e.g. DOCKER="sudo docker").
 set -euo pipefail
 
-REPO=${TP_REPO:-/data/src/trashpanda}
+REPO=${TP_REPO:-/data/src/frontrange}
 PY=${TP_PY:-$REPO/.venv/bin/python}
 RUNS=${TP_RUNS:-/data/runs}
 DATASETS=${TP_DATASETS:-/data/datasets}
@@ -185,10 +185,10 @@ if [[ $RUNNER == docker ]]; then
   for d in "$RUNS" "$DATASETS" "$HF_HOME"; do
     [[ $d == /data/* ]] || DOCKER_ARGS+=(-v "$d:$d")
   done
-  tp() { $DOCKER "${DOCKER_ARGS[@]}" "$IMAGE" python -m trashpanda "$@"; }
-  tpscript() { local s=$1; shift; $DOCKER "${DOCKER_ARGS[@]}" "$IMAGE" python "/opt/trashpanda/scripts/$s" "$@"; }
+  tp() { $DOCKER "${DOCKER_ARGS[@]}" "$IMAGE" python -m frontrange "$@"; }
+  tpscript() { local s=$1; shift; $DOCKER "${DOCKER_ARGS[@]}" "$IMAGE" python "/opt/frontrange/scripts/$s" "$@"; }
 else
-  tp() { PYTHONUNBUFFERED=1 "$PY" -m trashpanda "$@"; }
+  tp() { PYTHONUNBUFFERED=1 "$PY" -m frontrange "$@"; }
   tpscript() { local s=$1; shift; PYTHONUNBUFFERED=1 "$PY" "$REPO/scripts/$s" "$@"; }
 fi
 
@@ -206,7 +206,7 @@ fi
 # shellcheck disable=SC2015
 cat <<EOF
 
-trashpanda run: $NAME
+frontrange run: $NAME
   model      $SIZE  (recipe $RECIPE)
   tokens     $EFFECTIVE_TOKENS    est. time ${ETA}
   data       $DATA$([[ $DATA != fineweb ]] && echo "  apache: $APACHE repos (seed $SEED)${APACHE_FROM:+, pinned to $APACHE_FROM}")$([[ $DATA != apache ]] && echo "  fineweb-edu: $FINEWEB docs")
@@ -259,13 +259,13 @@ if [[ $RUNNER == docker ]]; then
     $DOCKER pull "$IMAGE" || die "docker pull failed (logged in to ghcr? try: DOCKER='sudo docker')"
     $DOCKER image inspect -f 'image {{index .RepoDigests 0}}  built {{.Created}}' "$IMAGE"
     tp show-config --recipe "$RECIPE" > /dev/null \
-      || die "image doesn't know recipe $RECIPE: push the trashpanda changes and let CI rebuild the image, or use --runner venv"
+      || die "image doesn't know recipe $RECIPE: push the frontrange changes and let CI rebuild the image, or use --runner venv"
     done_mark pull
   fi
 else
   [[ -x $PY ]] || die "no python at $PY (set TP_PY)"
-  "$PY" -m trashpanda show-config --recipe "$RECIPE" > /dev/null \
-    || die "$REPO doesn't know recipe $RECIPE: apply the trashpanda patch (git am) first"
+  "$PY" -m frontrange show-config --recipe "$RECIPE" > /dev/null \
+    || die "$REPO doesn't know recipe $RECIPE: apply the frontrange patch (git am) first"
 fi
 
 # ---------------------------------------------------------------- data

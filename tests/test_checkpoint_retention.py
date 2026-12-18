@@ -19,7 +19,7 @@ from dataclasses import replace
 
 import pytest
 
-from trashpanda.cognition.checkpoint_retention import CheckpointObject, deletion_plan, require_capacity
+from frontrange.cognition.checkpoint_retention import CheckpointObject, deletion_plan, require_capacity
 
 pytestmark = pytest.mark.unit
 SHA = 'a' * 64

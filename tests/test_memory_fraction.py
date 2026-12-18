@@ -17,7 +17,7 @@
 
 import pytest
 
-from trashpanda.cli import MEMORY_FRACTION_ENV, apply_memory_fraction, main, parse_memory_fraction
+from frontrange.cli import MEMORY_FRACTION_ENV, apply_memory_fraction, main, parse_memory_fraction
 
 pytestmark = pytest.mark.unit
 

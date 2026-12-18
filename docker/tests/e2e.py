@@ -17,11 +17,11 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""End-to-end check of a trashpanda install, through Hugging Face transformers.
+"""End-to-end check of a frontrange install, through Hugging Face transformers.
 
 Stages: environment -> prepare -> train -> evaluate -> sample -> export ->
 provenance verify -> transformers (load the export, compare it with
-trashpanda's own model, generate). Every stage must pass; a JSON report is
+frontrange's own model, generate). Every stage must pass; a JSON report is
 written to <out>/report.json.
 
 Modes:
@@ -60,7 +60,7 @@ class StageFailed(RuntimeError):
 
 
 def cli(*args: str, timeout: int) -> str:
-    cmd = [sys.executable, "-m", "trashpanda", *args]
+    cmd = [sys.executable, "-m", "frontrange", *args]
     print("  $", " ".join(cmd), flush=True)
     result = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
     if result.returncode:
@@ -136,7 +136,7 @@ def stage_prepare(args: argparse.Namespace, out: Path) -> dict:
     if args.mode == "gpu":
         data = Path(args.data)
         if not (data / "manifest.json").exists() and not any(data.glob("train-*.bin")):
-            raise StageFailed(f"{data} does not look like a prepared trashpanda dataset")
+            raise StageFailed(f"{data} does not look like a prepared frontrange dataset")
         return {"data": str(data), "prepared_here": False}
     raw = out / "raw"
     raw.mkdir(parents=True, exist_ok=True)
@@ -240,7 +240,7 @@ def stage_hub_transformers(args: argparse.Namespace) -> dict:
     """Load the published model the way a consumer would and generate."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from trashpanda.export import _dtype_kwargs
+    from frontrange.export import _dtype_kwargs
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tokenizer = AutoTokenizer.from_pretrained(args.export, local_files_only=True)
@@ -274,10 +274,10 @@ def stage_hub_transformers(args: argparse.Namespace) -> dict:
 
 def stage_transformers(args: argparse.Namespace) -> dict:
     """Load the export the way any Hugging Face consumer would, and check it is
-    the same model trashpanda trained (trashpanda.export.compare_export)."""
+    the same model frontrange trained (frontrange.export.compare_export)."""
     import torch
     from transformers import AutoModelForCausalLM
-    from trashpanda.export import _dtype_kwargs, compare_export
+    from frontrange.export import _dtype_kwargs, compare_export
 
     device = "cuda" if args.mode == "gpu" else "cpu"
     prompt = TINY_PROMPT if args.mode == "tiny" else GPU_PROMPT
@@ -314,7 +314,7 @@ def main() -> int:
     parser.add_argument("--out", default="e2e-out")
     args = parser.parse_args()
     if args.mode == "gpu" and not args.data:
-        parser.error("gpu mode needs --data (a dataset made by prepare_fineweb_edu.py or `trashpanda prepare`)")
+        parser.error("gpu mode needs --data (a dataset made by prepare_fineweb_edu.py or `frontrange prepare`)")
     if args.mode == "hub" and not args.hub_model:
         parser.error("hub mode needs --hub-model, e.g. ata-systems/trashpanda-40m-titanx")
     if args.mode == "tiny":

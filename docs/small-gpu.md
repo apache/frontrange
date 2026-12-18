@@ -79,7 +79,7 @@ dataset approval and repetition.
 Start with a bounded run to confirm the install and read the throughput:
 
 ```bash
-python -m trashpanda train --recipe 22m-gtx1060 \
+python -m frontrange train --recipe 22m-gtx1060 \
   --data prepared --output runs/22m --max-steps 20
 ```
 
@@ -88,16 +88,16 @@ without `--max-steps` for the full budget. Ctrl-C stops at the next update bound
 and writes a checkpoint. To continue:
 
 ```bash
-python -m trashpanda train --data prepared --output runs/22m \
+python -m frontrange train --data prepared --output runs/22m \
   --resume runs/22m/checkpoint-00001000.pt
 ```
 
 ```bash
-python -m trashpanda evaluate --checkpoint runs/22m/checkpoint-00001000.pt \
+python -m frontrange evaluate --checkpoint runs/22m/checkpoint-00001000.pt \
   --data prepared --device cuda --max-batches 50
-python -m trashpanda sample --checkpoint runs/22m/checkpoint-00001000.pt \
+python -m frontrange sample --checkpoint runs/22m/checkpoint-00001000.pt \
   --prompt 'The water cycle' --max-new-tokens 64 --device cuda
-python -m trashpanda export --checkpoint runs/22m/checkpoint-00001000.pt \
+python -m frontrange export --checkpoint runs/22m/checkpoint-00001000.pt \
   --output runs/22m-export
 ```
 
@@ -130,7 +130,7 @@ To run all of this in a container, or publish the export to Hugging Face, see
 ### Split each update across cards: `--gpus`
 
 ```bash
-python -m trashpanda train --recipe 40m-titanx \
+python -m frontrange train --recipe 40m-titanx \
   --data prepared --output runs/40m --gpus 2
 ```
 
@@ -138,7 +138,7 @@ An update is already a sum of microbatch gradients (`batch_size / microbatch_siz
 of them; four in these recipes). With `--gpus N`, those microbatches run at the same
 time on per-card replicas of the model, and their gradients are added on the first
 card before clipping and the optimizer step. Source:
-[`parallel.py`](../src/trashpanda/parallel.py).
+[`parallel.py`](../src/frontrange/parallel.py).
 
 What stays the same as a one-card run: the sampler order, which sequences are in
 each update, token accounting, the optimizer and schedule, and the checkpoint
@@ -175,12 +175,12 @@ There is no multi-process (DDP) or multi-machine path.
 prepared directory:
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python -m trashpanda train --recipe 40m-titanx \
+CUDA_VISIBLE_DEVICES=0 python -m frontrange train --recipe 40m-titanx \
   --data prepared --output runs/40m-a
 
 # in a second terminal
 echo '{"learning_rate": 0.0006}' > lr-high.json
-CUDA_VISIBLE_DEVICES=1 python -m trashpanda train --recipe 40m-titanx \
+CUDA_VISIBLE_DEVICES=1 python -m frontrange train --recipe 40m-titanx \
   --data prepared --output runs/40m-b --config lr-high.json
 ```
 

@@ -22,12 +22,12 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from trashpanda.federation.aggregate import aggregate_updates
-from trashpanda.federation.bundles import RoundBundle, UpdateBundle, load_round_bundle, load_update_bundle, write_round_bundle, write_update_bundle
-from trashpanda.federation.config import FederationConfig, ParticipantConfig
-from trashpanda.federation.runner import make_demo_config, run_federation
-from trashpanda.federation.provenance import export_federation
-from trashpanda.provenance import verify_bundle
+from frontrange.federation.aggregate import aggregate_updates
+from frontrange.federation.bundles import RoundBundle, UpdateBundle, load_round_bundle, load_update_bundle, write_round_bundle, write_update_bundle
+from frontrange.federation.config import FederationConfig, ParticipantConfig
+from frontrange.federation.runner import make_demo_config, run_federation
+from frontrange.federation.provenance import export_federation
+from frontrange.provenance import verify_bundle
 
 pytestmark = pytest.mark.acceptance
 

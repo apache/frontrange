@@ -24,7 +24,7 @@ import pytest
 pytest.importorskip("torch")
 pytest.importorskip("transformers")
 
-NOTEBOOK = Path(__file__).resolve().parents[1] / "examples" / "trashpanda_colab.ipynb"
+NOTEBOOK = Path(__file__).resolve().parents[1] / "examples" / "frontrange_colab.ipynb"
 pytestmark = pytest.mark.acceptance
 
 
@@ -92,8 +92,8 @@ def test_colab_restart_and_provenance(tmp_path, architecture):
 
 
 def test_validation_patience_survives_runtime_restart(tmp_path, monkeypatch):
-    from trashpanda.evaluate import EvaluationResult
-    import trashpanda.evaluate as evaluation_module
+    from frontrange.evaluate import EvaluationResult
+    import frontrange.evaluate as evaluation_module
 
     notebook = json.loads(NOTEBOOK.read_text())
     cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"}
@@ -127,7 +127,7 @@ def test_validation_patience_survives_runtime_restart(tmp_path, monkeypatch):
 
 
 def test_full_settings_use_production_budget_and_reject_gpt2(tmp_path):
-    from trashpanda.config import model_recipe
+    from frontrange.config import model_recipe
 
     notebook = json.loads(NOTEBOOK.read_text())
     source = "".join(next(c for c in notebook["cells"] if c["id"] == "settings")["source"])
@@ -148,7 +148,7 @@ def test_full_controller_continues_until_budget_on_cpu_fixture(tmp_path, monkeyp
     """Exercise full-mode orchestration on tiny weights; this is not GPU validation."""
     from contextlib import nullcontext
     import torch
-    import trashpanda.evaluate as evaluation_module
+    import frontrange.evaluate as evaluation_module
 
     real_evaluate = evaluation_module.evaluate
     monkeypatch.setattr(torch, "autocast", lambda *a, **kw: nullcontext())
@@ -178,8 +178,8 @@ def test_full_preparation_persists_real_data_contract_with_mocked_downloads(tmp_
     from types import SimpleNamespace
     import torch
     import huggingface_hub
-    import trashpanda.config as configuration
-    import trashpanda.tokenizer as tokenization
+    import frontrange.config as configuration
+    import frontrange.tokenizer as tokenization
 
     requested = []
     downloads = []
@@ -221,7 +221,7 @@ def test_full_preparation_persists_real_data_contract_with_mocked_downloads(tmp_
 
 
 def test_nonfinite_evaluation_is_a_persisted_stop(tmp_path, monkeypatch):
-    import trashpanda.evaluate as evaluation_module
+    import frontrange.evaluate as evaluation_module
 
     def fail_evaluation(*args, **kwargs):
         raise FloatingPointError("non-finite evaluation loss")

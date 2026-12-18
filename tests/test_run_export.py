@@ -26,13 +26,13 @@ import pytest
 if importlib.util.find_spec("torch") is None or importlib.util.find_spec("transformers") is None:
     pytest.skip("PyTorch/transformers are not installed in this environment", allow_module_level=True)
 
-from trashpanda.checkpoint import list_checkpoints
-from trashpanda.config import model_recipe
-from trashpanda.data import SequenceReader
-from trashpanda.export import compare_export, export_checkpoint
-from trashpanda.prepare import prepare_splits
-from trashpanda.tokenizer import TinyWordLevelTokenizer
-from trashpanda.train import train
+from frontrange.checkpoint import list_checkpoints
+from frontrange.config import model_recipe
+from frontrange.data import SequenceReader
+from frontrange.export import compare_export, export_checkpoint
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import TinyWordLevelTokenizer
+from frontrange.train import train
 
 pytestmark = pytest.mark.acceptance
 

@@ -30,7 +30,7 @@ The published shape is a graph-oriented JSON-LD dataset `ProvenanceRecord` with
 creator/origin/addition/distribution and licensing-oriented fields. It is not a
 complete model-run, authorization, or signature-trust contract for Front Range.
 The exact upstream version is therefore pinned to `0.0.1` in
-`trashpanda.provenance.exchange`; moving to another upstream version requires a
+`frontrange.provenance.exchange`; moving to another upstream version requires a
 new mapping decision.
 
 | Local record | Sourcelume 0.0.1 mapping | Treatment |

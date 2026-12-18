@@ -17,7 +17,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# Serve a trashpanda export with vLLM and call it the way the LLM gateway does
+# Serve a frontrange export with vLLM and call it the way the LLM gateway does
 # (OpenAI-compatible /v1/models and /v1/completions).
 #
 #   docker/tests/vllm_smoke.sh /path/to/export
@@ -47,12 +47,12 @@ DTYPE=${DTYPE:-auto}
 GPU_UTIL=${GPU_UTIL:-0.30}
 MAX_LEN=${MAX_LEN:-512}
 NAME="tp-vllm-smoke-$$"
-SERVED="trashpanda-smoke"
+SERVED="frontrange-smoke"
 BASE="http://127.0.0.1:${PORT}"
 
 if [[ -d "$MODEL" ]]; then
   EXPORT=$(realpath "$MODEL")
-  [[ -f "$EXPORT/config.json" && -f "$EXPORT/model.safetensors" ]] || { echo "FAIL: $EXPORT is not a trashpanda export"; exit 1; }
+  [[ -f "$EXPORT/config.json" && -f "$EXPORT/model.safetensors" ]] || { echo "FAIL: $EXPORT is not a frontrange export"; exit 1; }
   SOURCE=(-v "$EXPORT:/models/tp:ro")
   TARGET=/models/tp
 else

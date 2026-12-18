@@ -152,7 +152,7 @@ def export(checkpoint: Path, output: Path, *, include_synthetic_memory=False):
         raise ValueError('Checkpoint does not include an eligible synthetic memory snapshot')
     output.mkdir(parents=True, exist_ok=False)
     selection = {k: meta[k] for k in ('config', 'anchor', 'modules', 'segment', 'memory_identity', 'stage', 'losses')}
-    write_json(output / 'cognition.json', dict(selection, format=BUNDLE, entry_point='trashpanda cognition run'))
+    write_json(output / 'cognition.json', dict(selection, format=BUNDLE, entry_point='frontrange cognition run'))
     write_json(output / 'tokenizers.json', vocab)
     _weights(output / 'model.safetensors', system)
     if include_synthetic_memory:

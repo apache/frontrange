@@ -17,7 +17,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""Publish a trashpanda export to a Hugging Face model repository.
+"""Publish a frontrange export to a Hugging Face model repository.
 
   python scripts/publish_export.py /data/runs/40m-titanx-export \\
       --repo ata-systems/trashpanda-40m-titanx --dataset HuggingFaceFW/fineweb-edu --dry-run
@@ -27,7 +27,7 @@
   python scripts/publish_export.py --verify-repo ata-systems/trashpanda-40m-titanx
 
 What it does:
-  1. Verifies the export's provenance bundle (`trashpanda provenance verify`).
+  1. Verifies the export's provenance bundle (`frontrange provenance verify`).
      Publishing stops if verification fails.
   2. Copies the export to a staging folder and adds a model card (README.md)
      built from trashpanda-provenance.json. The export itself is not modified,
@@ -56,7 +56,7 @@ import tempfile
 
 
 def verify(export: Path) -> dict:
-    result = subprocess.run([sys.executable, "-m", "trashpanda", "provenance", "verify", str(export), "--json"],
+    result = subprocess.run([sys.executable, "-m", "frontrange", "provenance", "verify", str(export), "--json"],
                             text=True, capture_output=True)
     if result.returncode:
         raise SystemExit(f"provenance verification failed; not publishing.\n{result.stdout}\n{result.stderr}")
@@ -84,11 +84,11 @@ def _records(export: Path) -> dict[str, dict]:
 
 
 def bench_section(paths: list[Path], tasks: list[str] | None = None) -> str:
-    """Markdown benchmark table from `trashpanda bench` result folders (this model first)."""
-    from trashpanda.bench import runner
+    """Markdown benchmark table from `frontrange bench` result folders (this model first)."""
+    from frontrange.bench import runner
 
     return ("## Benchmarks\n\n"
-            "Scored with `trashpanda bench`; ± is the half-width of a 95% interval "
+            "Scored with `frontrange bench`; ± is the half-width of a 95% interval "
             "(clustered where items share a source). ↑ higher is better, ↓ lower is better. "
             "Each column is one model's result folder.\n\n" + runner.table(paths, tasks=tasks) + "\n")
 
@@ -111,7 +111,7 @@ def model_card(export: Path, repo: str, license_id: str, datasets: list[str], ev
     budget = (records.get("run") or {}).get("requested_budget")
     checkpoint_sha = (records.get("artifact") or {}).get("source_checkpoint_sha256", "?")
     front = ["---", f"license: {license_id}", "library_name: transformers", "pipeline_tag: text-generation",
-             "tags:", "- trashpanda", f"- {hf.get('model_type', 'llama')}", "- base-model"] + [f"- {t}" for t in tags or []]
+             "tags:", "- frontrange", f"- {hf.get('model_type', 'llama')}", "- base-model"] + [f"- {t}" for t in tags or []]
     if datasets:
         front += ["datasets:"] + [f"- {d}" for d in datasets]
     front += ["---", ""]
@@ -138,7 +138,7 @@ def model_card(export: Path, repo: str, license_id: str, datasets: list[str], ev
     table = "| | |\n| --- | --- |\n" + "\n".join(f"| {k} | {v} |" for k, v in rows)
     body = f"""# {repo.split('/')[-1]}
 
-A small base language model trained from scratch with [trashpanda](https://github.com/AtA-Systems/trashpanda).
+A small base language model trained from scratch with [Apache Front Range](https://github.com/apache/frontrange).
 It continues text; it is not instruction- or chat-tuned, and it makes up facts.
 
 {about.strip() + chr(10) + chr(10) if about else ""}{table}
@@ -163,11 +163,11 @@ vllm serve {repo} --max-model-len {hf.get('max_position_embeddings', 512)}
 
 ## Provenance
 
-This repository includes trashpanda's provenance bundle (`provenance-manifest.json`,
+This repository includes frontrange's provenance bundle (`provenance-manifest.json`,
 `trashpanda-provenance.json` and `provenance/records/`), which links these weights to
 the training checkpoint, run configuration, prepared data and tokenizer. Verify what
 you downloaded with `python scripts/publish_export.py --verify-repo {repo}` from a
-trashpanda checkout; it checks the files against the bundle, leaving out this model
+frontrange checkout; it checks the files against the bundle, leaving out this model
 card and the Hub's `.gitattributes`, which are not part of it.
 These records are evidence, not a certification of data rights or model quality.
 """
@@ -176,17 +176,17 @@ These records are evidence, not a certification of data rights or model quality.
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("export", type=Path, nargs="?", help="folder written by `trashpanda export`")
+    parser.add_argument("export", type=Path, nargs="?", help="folder written by `frontrange export`")
     parser.add_argument("--repo", help="e.g. ata-systems/trashpanda-40m-titanx")
     parser.add_argument("--verify-repo", metavar="REPO", help="only download REPO and verify its provenance")
     parser.add_argument("--license", default="apache-2.0", help="model card license id (default apache-2.0)")
     parser.add_argument("--dataset", action="append", default=[], help="Hub dataset id used for training (repeatable)")
-    parser.add_argument("--recipe", help="trashpanda recipe name to show in the card, e.g. 40m-titanx")
-    parser.add_argument("--evaluation", type=Path, help="JSON from `trashpanda evaluate` to show in the card")
+    parser.add_argument("--recipe", help="frontrange recipe name to show in the card, e.g. 40m-titanx")
+    parser.add_argument("--evaluation", type=Path, help="JSON from `frontrange evaluate` to show in the card")
     parser.add_argument("--about", type=Path, help="Markdown file describing the model, placed under the card's first paragraph")
     parser.add_argument("--prompt", default="The water cycle", help="prompt in the card's usage example")
     parser.add_argument("--bench", type=Path, action="append", default=[],
-                        help="`trashpanda bench` result folder for the card's table (repeatable; this model first)")
+                        help="`frontrange bench` result folder for the card's table (repeatable; this model first)")
     parser.add_argument("--bench-tasks", help="comma-separated tasks to show in the table (default: all)")
     parser.add_argument("--tag", action="append", default=[], help="extra Hub tag, e.g. code (repeatable)")
     parser.add_argument("--public", action="store_true", help="create the repo public (default: private)")
@@ -202,7 +202,7 @@ def main() -> int:
     export = args.export.resolve()
     for required in ("config.json", "model.safetensors"):
         if not (export / required).exists():
-            raise SystemExit(f"{export} is not a trashpanda export (missing {required})")
+            raise SystemExit(f"{export} is not a frontrange export (missing {required})")
     verify(export)
     print("provenance: verified")
     evaluation = json.loads(args.evaluation.read_text()) if args.evaluation else None
@@ -231,7 +231,7 @@ def main() -> int:
     print(f"authenticated as {user.get('name')}; orgs: {', '.join(o.get('name', '?') for o in user.get('orgs', [])) or 'none'}")
     url = api.create_repo(args.repo, repo_type="model", private=not args.public, exist_ok=True)
     commit = api.upload_folder(repo_id=args.repo, repo_type="model", folder_path=str(stage),
-                               commit_message=args.message or f"Upload {export.name} from trashpanda")
+                               commit_message=args.message or f"Upload {export.name} from frontrange")
     print(f"published: {url}\ncommit: {getattr(commit, 'commit_url', commit)}")
     shutil.rmtree(stage_root, ignore_errors=True)
     verify_repo(args.repo)

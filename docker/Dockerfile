@@ -17,14 +17,14 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# trashpanda training image, two flavors from one file:
+# frontrange training image, two flavors from one file:
 #
 #   pascal  PyTorch cu126 wheels  Pascal (sm_60/61) and Volta (sm_70), up to Hopper
 #   modern  PyTorch cu130 wheels  Turing (sm_75) through Blackwell; host driver >= 580
 #
 # Build from the repository root:
-#   docker build -f docker/Dockerfile --build-arg FLAVOR=pascal -t trashpanda:dev-pascal .
-#   docker build -f docker/Dockerfile --build-arg FLAVOR=modern -t trashpanda:dev-modern .
+#   docker build -f docker/Dockerfile --build-arg FLAVOR=pascal -t frontrange:dev-pascal .
+#   docker build -f docker/Dockerfile --build-arg FLAVOR=modern -t frontrange:dev-modern .
 #
 # PyTorch wheels bundle the CUDA runtime, cuBLAS and cuDNN, so the base is plain
 # Ubuntu; the NVIDIA Container Toolkit supplies the driver at run time.
@@ -69,20 +69,20 @@ RUN apt-get update \
 RUN pip install "torch==${TORCH_VERSION}" --index-url "${TP_TORCH_INDEX}" \
  && python -c "import torch; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'archs', torch.cuda.get_arch_list())"
 
-WORKDIR /opt/trashpanda
+WORKDIR /opt/frontrange
 COPY . .
 RUN pip install ".[test,datasets,provenance]" \
- && python -c "import torch, trashpanda; assert torch.version.cuda, 'CPU torch was pulled in'; print('trashpanda OK on torch', torch.__version__)"
+ && python -c "import torch, frontrange; assert torch.version.cuda, 'CPU torch was pulled in'; print('frontrange OK on torch', torch.__version__)"
 
 # Writable places for an arbitrary --user uid: the HF cache and scratch.
 RUN mkdir -p /hf /work && chmod 1777 /hf /work
 WORKDIR /work
 
-LABEL org.opencontainers.image.title="trashpanda-${TP_FLAVOR}" \
-      org.opencontainers.image.description="trashpanda small-LM training (${TP_FLAVOR} GPUs)" \
+LABEL org.opencontainers.image.title="frontrange-${TP_FLAVOR}" \
+      org.opencontainers.image.description="frontrange small-LM training (${TP_FLAVOR} GPUs)" \
       org.opencontainers.image.source="https://github.com/apache/frontrange" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.version="${VERSION}-${TP_FLAVOR}"
 
-CMD ["python", "-m", "trashpanda", "--help"]
+CMD ["python", "-m", "frontrange", "--help"]

@@ -115,7 +115,7 @@ def export_checkpoint(
     if tokenizer is None and raw.get("tokenizer_files"):
         # A normal checkpoint is self-contained: reconstruct the tokenizer from
         # its captured bytes, so export does not need Hub access.
-        with tempfile.TemporaryDirectory(prefix="trashpanda-checkpoint-tokenizer-") as temp:
+        with tempfile.TemporaryDirectory(prefix="frontrange-checkpoint-tokenizer-") as temp:
             snapshot_dir = Path(temp)
             for name, content in raw["tokenizer_files"].items():
                 target = snapshot_dir / str(name)

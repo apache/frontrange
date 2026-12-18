@@ -57,8 +57,8 @@ Front Range's `cognitive-core` recipe applies those principles within the reposi
 `cognitive-core` defaults to `qwen3`. You can also pair it with `--model llama` for an A/B comparison without QK-Norm (using `--model gpt2` is rejected because GPT-2 currently supports `tiny` only):
 
 ```bash
-trashpanda show-config --recipe cognitive-core
-trashpanda show-config --model llama --recipe cognitive-core
+frontrange show-config --recipe cognitive-core
+frontrange show-config --model llama --recipe cognitive-core
 ```
 
 ### Offline CPU smoke test (`--model qwen3 --recipe tiny`)
@@ -66,24 +66,24 @@ trashpanda show-config --model llama --recipe cognitive-core
 Before running on a GPU, verify the full `qwen3` lifecycle on CPU with the 32-token `tiny` fixture:
 
 ```bash
-trashpanda prepare --model qwen3 --recipe tiny \
+frontrange prepare --model qwen3 --recipe tiny \
   --train train.jsonl --validation validation.jsonl --output prepared-qwen3/
-trashpanda train --model qwen3 --recipe tiny \
+frontrange train --model qwen3 --recipe tiny \
   --data prepared-qwen3/ --output run-qwen3/ --tokens 744
-trashpanda evaluate --checkpoint run-qwen3/checkpoint-00000006.pt --data prepared-qwen3/
-trashpanda export --checkpoint run-qwen3/checkpoint-00000006.pt --output export-qwen3/
-trashpanda provenance verify export-qwen3/
+frontrange evaluate --checkpoint run-qwen3/checkpoint-00000006.pt --data prepared-qwen3/
+frontrange export --checkpoint run-qwen3/checkpoint-00000006.pt --output export-qwen3/
+frontrange provenance verify export-qwen3/
 ```
 
 ### GPU training with `cognitive-core`
 
 ```bash
-trashpanda prepare --model qwen3 --recipe cognitive-core \
+frontrange prepare --model qwen3 --recipe cognitive-core \
   --train approved-train.jsonl --validation approved-val.jsonl \
   --output prepared-cognitive-core/
-trashpanda train --model qwen3 --recipe cognitive-core \
+frontrange train --model qwen3 --recipe cognitive-core \
   --data prepared-cognitive-core/ --output run-cognitive-core/
-trashpanda export --checkpoint run-cognitive-core/checkpoint-00000500.pt \
+frontrange export --checkpoint run-cognitive-core/checkpoint-00000500.pt \
   --output export-cognitive-core/
 ```
 

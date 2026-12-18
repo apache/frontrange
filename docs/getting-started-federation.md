@@ -26,10 +26,10 @@ synthetic fixture without a GPU, account, download or runtime network access:
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export FED_DEMO="$(mktemp -d)"
-python -m trashpanda federate demo --output "$FED_DEMO"
-python -m trashpanda federate evaluate --run "$FED_DEMO/run"
-python -m trashpanda federate export --run "$FED_DEMO/run" --output "$FED_DEMO/export"
-python -m trashpanda provenance verify "$FED_DEMO/export" --json
+python -m frontrange federate demo --output "$FED_DEMO"
+python -m frontrange federate evaluate --run "$FED_DEMO/run"
+python -m frontrange federate export --run "$FED_DEMO/run" --output "$FED_DEMO/export"
+python -m frontrange provenance verify "$FED_DEMO/export" --json
 ```
 
 Add `--compare-baselines` to the demo command to train local-only and pooled
@@ -45,7 +45,7 @@ stores the coordinator ledger under `run/`. A successful default run reports
 To resume a run after a worker or coordinator interruption:
 
 ```bash
-python -m trashpanda federate run --resume "$FED_DEMO/run"
+python -m frontrange federate run --resume "$FED_DEMO/run"
 ```
 
 The run's configuration is frozen at `run/config.json`. Completed contributions

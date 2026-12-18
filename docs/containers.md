@@ -21,7 +21,7 @@
 
 [Quickstart](getting-started.md) · [Small GPUs](small-gpu.md) · [Export](implementation/export.md)
 
-trashpanda ships as two Docker images built from one Dockerfile. Training runs in
+frontrange ships as two Docker images built from one Dockerfile. Training runs in
 the image on any NVIDIA GPU host; the result is exported as a standard Hugging Face
 model, published to a private Hugging Face repository, and served by vLLM behind
 the LLM gateway.
@@ -34,8 +34,8 @@ flowchart LR
   ci -->|push| ghcr[("ghcr.io/apache/frontrange<br/>:…-pascal-cu126  :…-modern-cu130")]
   ghcr -->|docker pull by digest| host
   subgraph host["GPU host (bare metal or VM)"]
-    run["docker run … trashpanda train"] --> ckpt["checkpoints<br/>/data/runs/NAME"]
-    ckpt --> exp["trashpanda export<br/>HF folder + provenance"]
+    run["docker run … frontrange train"] --> ckpt["checkpoints<br/>/data/runs/NAME"]
+    ckpt --> exp["frontrange export<br/>HF folder + provenance"]
   end
   exp -->|scripts/publish_export.py| hf[("huggingface.co/ata-systems/…<br/>private model repo")]
   hf --> vllm["vLLM on a GPU host<br/>(compute 7.0+)"]
@@ -45,7 +45,7 @@ flowchart LR
 ## What's where
 
 ```text
-trashpanda/
+frontrange/
 ├── .dockerignore                 keeps .git, venvs, runs and weights out of the build
 ├── .github/workflows/
 │   └── docker.yml                CI: build pascal + modern, test, push to GHCR
@@ -59,7 +59,7 @@ trashpanda/
 ├── scripts/
 │   ├── run_export.py             load an export with transformers and generate (--check vs checkpoint)
 │   └── publish_export.py         verify, add a model card, upload to Hugging Face, verify the download
-├── src/trashpanda/export.py      compare_export(): the shared export-vs-checkpoint check
+├── src/frontrange/export.py      compare_export(): the shared export-vs-checkpoint check
 ├── tests/test_run_export.py      CPU tests for compare_export and run_export.py
 └── docs/containers.md            this page
 ```
@@ -95,7 +95,7 @@ flowchart TB
     direction TB
     l1["ubuntu:24.04 + python3.12"]
     l2["/opt/venv: torch 2.14 (cu126 or cu130)<br/>bundles CUDA runtime, cuBLAS, cuDNN, NCCL"]
-    l3["/opt/trashpanda: source, tests, scripts<br/>pip install .[test,datasets,provenance]"]
+    l3["/opt/frontrange: source, tests, scripts<br/>pip install .[test,datasets,provenance]"]
     l4["empty, world-writable /hf and /work"]
     l1 --> l2 --> l3 --> l4
   end
@@ -123,9 +123,9 @@ Environment set in the image (override with `-e` only if you mean to):
 | `NVIDIA_DRIVER_CAPABILITIES` | `compute,utility` | CUDA plus `nvidia-smi` inside the container |
 | `HF_HOME` | `/hf` | Hugging Face cache and token location; mount the host cache here |
 | `HF_HUB_DISABLE_TELEMETRY` | `1` | No usage pings from training hosts |
-| `VIRTUAL_ENV`, `PATH` | `/opt/venv` | `python` is the image's Python with torch and trashpanda |
+| `VIRTUAL_ENV`, `PATH` | `/opt/venv` | `python` is the image's Python with torch and frontrange |
 | `PYTHONUNBUFFERED` | `1` | Logs appear immediately in `docker logs` and journals |
-| `TRASHPANDA_CUDA_MEMORY_FRACTION` | unset (no cap) | Set with `-e` on a GPU shared with vLLM, e.g. `0.20`; see [Sharing the Gemma box's GPU](#sharing-the-gemma-boxs-gpu) |
+| `FRONTRANGE_CUDA_MEMORY_FRACTION` | unset (no cap) | Set with `-e` on a GPU shared with vLLM, e.g. `0.20`; see [Sharing the Gemma box's GPU](#sharing-the-gemma-boxs-gpu) |
 
 Labels (`docker image inspect`): `org.opencontainers.image.source` (links the
 package to the GitHub repo), `.revision` (commit), `.version` (`<version>-<flavor>`),
@@ -156,7 +156,7 @@ docker run --rm \
   -v /data/runs:/runs \
   -v /data/models/huggingface:/hf \
   ghcr.io/apache/frontrange@sha256:<digest> \
-  python -m trashpanda train --recipe 40m-titanx --data /data/prepared \
+  python -m frontrange train --recipe 40m-titanx --data /data/prepared \
     --output /runs/40m-titanx --gpus 2 --microbatch-size 16
 ```
 
@@ -170,7 +170,7 @@ docker run --rm \
 | `-v /data/runs:/runs` | Checkpoints and metrics land on the host |
 | `-v …:/hf` | Shared Hugging Face cache (and token, if a download needs one) |
 | `@sha256:<digest>` | The exact image; a re-pushed tag can't change a running job |
-| `python -m trashpanda …` | Any trashpanda command; the image's default is `--help` |
+| `python -m frontrange …` | Any frontrange command; the image's default is `--help` |
 
 ```mermaid
 sequenceDiagram
@@ -178,7 +178,7 @@ sequenceDiagram
   participant Docker
   participant Toolkit as NVIDIA Container Toolkit
   participant C as Container
-  You->>Docker: docker run --gpus all … trashpanda train
+  You->>Docker: docker run --gpus all … frontrange train
   Docker->>Toolkit: GPUs requested
   Toolkit->>C: mount driver libs, /dev/nvidia*, nvidia-smi
   Docker->>C: mount /data/prepared (ro), /runs, /hf, run as your uid
@@ -192,10 +192,10 @@ The same pattern runs every other step:
 ```bash
 IMG=ghcr.io/apache/frontrange@sha256:<digest>
 RUN="docker run --rm --gpus all --ipc=host --user $(id -u):$(id -g) -e HOME=/work -v /data/runs:/runs -v /data/models/huggingface:/hf"
-$RUN -v /data/datasets/fw-40m-titanx:/data/prepared:ro $IMG python -m trashpanda evaluate --checkpoint /runs/40m-titanx/checkpoint-00012231.pt --data /data/prepared --device cuda --max-batches 50
-$RUN $IMG python -m trashpanda sample --checkpoint /runs/40m-titanx/checkpoint-00012231.pt --prompt 'The water cycle' --device cuda --temperature 0.7 --top-k 40
-$RUN $IMG python -m trashpanda export --checkpoint /runs/40m-titanx/checkpoint-00012231.pt --output /runs/40m-titanx-export
-$RUN $IMG python /opt/trashpanda/scripts/run_export.py /runs/40m-titanx-export --check /runs/40m-titanx/checkpoint-00012231.pt
+$RUN -v /data/datasets/fw-40m-titanx:/data/prepared:ro $IMG python -m frontrange evaluate --checkpoint /runs/40m-titanx/checkpoint-00012231.pt --data /data/prepared --device cuda --max-batches 50
+$RUN $IMG python -m frontrange sample --checkpoint /runs/40m-titanx/checkpoint-00012231.pt --prompt 'The water cycle' --device cuda --temperature 0.7 --top-k 40
+$RUN $IMG python -m frontrange export --checkpoint /runs/40m-titanx/checkpoint-00012231.pt --output /runs/40m-titanx-export
+$RUN $IMG python /opt/frontrange/scripts/run_export.py /runs/40m-titanx-export --check /runs/40m-titanx/checkpoint-00012231.pt
 ```
 
 Long runs go under a supervisor (systemd, Slurm or Kubernetes), or at least `screen`,
@@ -205,8 +205,8 @@ firewalls: bind any port to `127.0.0.1`.
 ## Build
 
 ```bash
-docker build -f docker/Dockerfile --build-arg FLAVOR=pascal --build-arg VCS_REF=$(git rev-parse --short HEAD) -t trashpanda:dev-pascal .
-docker build -f docker/Dockerfile --build-arg FLAVOR=modern --build-arg VCS_REF=$(git rev-parse --short HEAD) -t trashpanda:dev-modern .
+docker build -f docker/Dockerfile --build-arg FLAVOR=pascal --build-arg VCS_REF=$(git rev-parse --short HEAD) -t frontrange:dev-pascal .
+docker build -f docker/Dockerfile --build-arg FLAVOR=modern --build-arg VCS_REF=$(git rev-parse --short HEAD) -t frontrange:dev-modern .
 ```
 
 Each build downloads ~3 GB of PyTorch. Torch is its own layer, so rebuilding after a
@@ -215,9 +215,9 @@ code change reuses it.
 ## Test
 
 ```bash
-docker/test-image.sh trashpanda:dev-pascal --data /data/datasets/fw-40m-titanx          # Pascal host
-docker/test-image.sh trashpanda:dev-modern --data /data/datasets/fw-40m-titanx --vllm   # Turing or newer
-docker/test-image.sh trashpanda:dev-modern --hub-model ata-systems/trashpanda-40m-titanx --vllm   # a published model
+docker/test-image.sh frontrange:dev-pascal --data /data/datasets/fw-40m-titanx          # Pascal host
+docker/test-image.sh frontrange:dev-modern --data /data/datasets/fw-40m-titanx --vllm   # Turing or newer
+docker/test-image.sh frontrange:dev-modern --hub-model ata-systems/trashpanda-40m-titanx --vllm   # a published model
 ```
 
 ```mermaid
@@ -236,7 +236,7 @@ flowchart LR
 | hub-model | With `--hub-model REPO`: the published model downloads from Hugging Face inside the container (token from `/hf`), its provenance bundle verifies, and it loads with `transformers` and generates |
 | vllm-hub | With `--hub-model REPO --vllm`: vLLM pulls the published model from Hugging Face and answers the API, as the gateway will |
 
-The transformers stage (`trashpanda.export.compare_export`) loads the export with
+The transformers stage (`frontrange.export.compare_export`) loads the export with
 `AutoModelForCausalLM`/`AutoTokenizer`, checks `LlamaForCausalLM` with tied
 embeddings, and compares it with the model rebuilt from the checkpoint: logits within
 1e-4 and identical greedy tokens. Logs and `report.json` files go to
@@ -281,7 +281,7 @@ with `write:packages`:
 
 ```bash
 echo "$CR_PAT" | docker login ghcr.io -u <github-user> --password-stdin
-docker tag trashpanda:dev-pascal ghcr.io/apache/frontrange:sha-$(git rev-parse --short HEAD)-pascal
+docker tag frontrange:dev-pascal ghcr.io/apache/frontrange:sha-$(git rev-parse --short HEAD)-pascal
 docker push ghcr.io/apache/frontrange:sha-$(git rev-parse --short HEAD)-pascal
 ```
 
@@ -338,7 +338,7 @@ One-time setup (done for `akm-hf` on Bob, 2026-11-22):
 Publish (always try `--dry-run` first; it prints the model card and file list):
 
 ```bash
-python -m trashpanda evaluate --checkpoint /data/runs/40m-titanx/checkpoint-00012231.pt \
+python -m frontrange evaluate --checkpoint /data/runs/40m-titanx/checkpoint-00012231.pt \
   --data /data/datasets/fw-40m-titanx --device cuda --max-batches 50 > eval.json
 python scripts/publish_export.py /data/runs/40m-titanx-export \
   --repo ata-systems/trashpanda-40m-titanx --recipe 40m-titanx \
@@ -366,7 +366,7 @@ tasks that would mislead, such as `heldout-bpb` on a set the model never trained
 `tp-run.sh --publish REPO` adds the run's own bench folder, and for `--data apache`
 the code prompt and `code` tag, by itself.
 
-`eval.json` is the JSON `trashpanda evaluate` prints. Repos are **private** unless
+`eval.json` is the JSON `frontrange evaluate` prints. Repos are **private** unless
 `--public` is given. The card's license defaults to `apache-2.0`: decide the weights'
 license per model, and keep FineWeb-Edu's attribution terms in mind.
 
@@ -403,7 +403,7 @@ curl -s localhost:8000/v1/completions -H 'Content-Type: application/json' \
 
 - `--max-model-len` must not exceed the recipe's context (512 for the small-GPU recipes).
 - These are base models: use `/v1/completions`. Chat completions need a chat template,
-  which trashpanda doesn't produce yet.
+  which frontrange doesn't produce yet.
 - vLLM needs compute capability 7.0+. On Pascal hosts, use Ollama or llama.cpp's
   server for local inference; both offer an OpenAI-compatible API.
 - `docker/tests/vllm_smoke.sh <export folder or repo id>` does this end to end and checks
@@ -413,7 +413,7 @@ curl -s localhost:8000/v1/completions -H 'Content-Type: application/json' \
 ## Data-center hosts: Hetzner GEX63
 
 Two identical boxes. One serves Qwen3.8-27B with vLLM on the whole GPU; the other
-serves Gemma 4 with vLLM and also runs the trashpanda trainer container, sharing its
+serves Gemma 4 with vLLM and also runs the frontrange trainer container, sharing its
 one GPU. Both run plain `dockerd`.
 
 | Part | GEX63 |
@@ -433,10 +433,10 @@ flowchart LR
   end
   subgraph boxB["GEX63 #2: one 96 GB GPU, shared"]
     g["vLLM: Gemma 4<br/>--gpu-memory-utilization 0.70"]
-    t["trashpanda trainer container<br/>TRASHPANDA_CUDA_MEMORY_FRACTION=0.20"]
+    t["frontrange trainer container<br/>FRONTRANGE_CUDA_MEMORY_FRACTION=0.20"]
   end
   t -->|export → publish_export.py| hf[("huggingface.co/ata-systems")]
-  hf -.->|later: serve a trashpanda model| g
+  hf -.->|later: serve a frontrange model| g
 ```
 
 ### Sharing the Gemma box's GPU
@@ -448,10 +448,10 @@ memory vLLM needs on its next restart. Split the 96 GB on purpose:
 | Share | Who | Setting |
 | --- | --- | --- |
 | 0.70 (≈67 GB) | vLLM, Gemma 4: weights + KV cache | `--gpu-memory-utilization 0.70` |
-| 0.20 (≈19 GB) | trashpanda trainer | `-e TRASHPANDA_CUDA_MEMORY_FRACTION=0.20` |
+| 0.20 (≈19 GB) | frontrange trainer | `-e FRONTRANGE_CUDA_MEMORY_FRACTION=0.20` |
 | ≈0.10 (≈10 GB) | CUDA contexts, cuBLAS workspaces, headroom | nothing to set |
 
-`TRASHPANDA_CUDA_MEMORY_FRACTION` caps PyTorch's allocator in `train`, `evaluate`,
+`FRONTRANGE_CUDA_MEMORY_FRACTION` caps PyTorch's allocator in `train`, `evaluate`,
 `sample` and `federate` on every visible GPU. Past the cap, the trainer fails with its
 own out-of-memory error; vLLM is untouched. Context overhead isn't covered by the cap,
 hence the headroom row.
@@ -482,12 +482,12 @@ docker run -d --name tp-train --restart no \
   --gpus all --ipc=host --shm-size=8g \
   --cpus 12 --memory 64g \
   --user "$(id -u):$(id -g)" -e HOME=/work \
-  -e TRASHPANDA_CUDA_MEMORY_FRACTION=0.20 \
+  -e FRONTRANGE_CUDA_MEMORY_FRACTION=0.20 \
   -v /data/datasets/NAME:/data/prepared:ro \
   -v /data/runs:/runs \
   -v /data/models/huggingface:/hf \
   ghcr.io/apache/frontrange@sha256:<modern digest> \
-  python -m trashpanda train --recipe 300m-a100 --data /data/prepared \
+  python -m frontrange train --recipe 300m-a100 --data /data/prepared \
     --output /runs/NAME --microbatch-size 4
 docker logs -f tp-train
 ```
@@ -533,5 +533,5 @@ a rerun, not a model.
 | Hugging Face 403 creating or uploading to `ata-systems/…` | Token lacks org repo create/write, or was made with the Write preset | New fine-grained token with the org permissions above |
 | `denied` pushing to GHCR | Token lacks `write:packages`, or the repo's Actions lack package access | Classic PAT with `write:packages`; package settings → Manage Actions access |
 | vLLM: "too old to be supported" | Pascal card | Serve on compute 7.0+, or use Ollama/llama.cpp locally |
-| vLLM won't start on the shared box: not enough free memory | The trainer (or another process) holds more than its share | Set `TRASHPANDA_CUDA_MEMORY_FRACTION` so trainer + vLLM ≤ ~0.9; check `nvidia-smi` |
+| vLLM won't start on the shared box: not enough free memory | The trainer (or another process) holds more than its share | Set `FRONTRANGE_CUDA_MEMORY_FRACTION` so trainer + vLLM ≤ ~0.9; check `nvidia-smi` |
 | Trainer: `CUDA out of memory` with a fraction set | The job needs more than its cap | Lower `--microbatch-size`, or raise the fraction and lower vLLM's share to match |

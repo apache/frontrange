@@ -336,7 +336,7 @@ def train(
 
     ``devices`` optionally names the devices to train on.  With more than one,
     the microbatches of each update run concurrently on per-device replicas
-    (see :mod:`trashpanda.parallel`); the first device hosts the primary model.
+    (see :mod:`frontrange.parallel`); the first device hosts the primary model.
     """
     _require_torch()
     if len(dataset) == 0:
@@ -592,7 +592,7 @@ def _save_training_checkpoint(
     if tokenizer_dir.is_dir():
         tokenizer_files = {file.relative_to(tokenizer_dir).as_posix(): file.read_bytes() for file in tokenizer_dir.rglob("*") if file.is_file()}
     elif hasattr(tokenizer, "save_pretrained"):
-        with tempfile.TemporaryDirectory(prefix="trashpanda-tokenizer-") as temp:
+        with tempfile.TemporaryDirectory(prefix="frontrange-tokenizer-") as temp:
             tokenizer.save_pretrained(temp)
             tokenizer_files = {file.relative_to(temp).as_posix(): file.read_bytes() for file in Path(temp).rglob("*") if file.is_file()}
     return save_checkpoint(

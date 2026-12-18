@@ -17,13 +17,13 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""Load a trashpanda export with Hugging Face transformers and generate text.
+"""Load a frontrange export with Hugging Face transformers and generate text.
 
-An export (``trashpanda export``) is a standard Hugging Face model folder, so
+An export (``frontrange export``) is a standard Hugging Face model folder, so
 this script needs only torch and transformers, the same as anyone you hand the
-model to. ``--check`` also needs trashpanda: it rebuilds the model from the
+model to. ``--check`` also needs frontrange: it rebuilds the model from the
 training checkpoint and confirms the export gives the same logits and the same
-greedy tokens (``trashpanda.export.compare_export``).
+greedy tokens (``frontrange.export.compare_export``).
 
   python scripts/run_export.py /data/runs/40m-titanx-export
   python scripts/run_export.py ata-systems/trashpanda-40m-titanx          # from Hugging Face
@@ -49,7 +49,7 @@ def dtype_kwargs(dtype):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("export", help="folder written by `trashpanda export`, or a Hugging Face repo id")
+    parser.add_argument("export", help="folder written by `frontrange export`, or a Hugging Face repo id")
     parser.add_argument("--revision", help="branch, tag or commit when EXPORT is a repo id")
     parser.add_argument("--prompt", action="append", help="repeatable; default: three sample prompts")
     parser.add_argument("--max-new-tokens", type=int, default=64)
@@ -58,7 +58,7 @@ def main():
     parser.add_argument("--greedy", action="store_true", help="always take the most likely token")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--check", metavar="CHECKPOINT", help="confirm the export matches this trashpanda checkpoint")
+    parser.add_argument("--check", metavar="CHECKPOINT", help="confirm the export matches this frontrange checkpoint")
     args = parser.parse_args()
     prompts = args.prompt or DEFAULT_PROMPTS
     if not Path(args.export).is_dir():
@@ -76,7 +76,7 @@ def main():
           f"context {model.config.max_position_embeddings} tokens, on {args.device}")
 
     if args.check:
-        from trashpanda.export import compare_export
+        from frontrange.export import compare_export
 
         report = compare_export(args.check, args.export, prompt=prompts[0], device=args.device)
         print(f"check: max logit difference {report['max_abs_logit_diff']:.2e}, "

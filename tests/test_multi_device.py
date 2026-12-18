@@ -31,12 +31,12 @@ if importlib.util.find_spec("torch") is None or importlib.util.find_spec("transf
 
 import torch
 
-from trashpanda.checkpoint import _register_safe_checkpoint_globals
-from trashpanda.cli import _main
-from trashpanda.config import get_recipe, model_recipe, resolve_training_config
-from trashpanda.data import SequenceReader
-from trashpanda.parallel import ReplicaSet, resolve_devices, validate_devices
-from trashpanda.train import train
+from frontrange.checkpoint import _register_safe_checkpoint_globals
+from frontrange.cli import _main
+from frontrange.config import get_recipe, model_recipe, resolve_training_config
+from frontrange.data import SequenceReader
+from frontrange.parallel import ReplicaSet, resolve_devices, validate_devices
+from frontrange.train import train
 
 from .helpers import make_prepared_fixture
 
@@ -130,7 +130,7 @@ def test_devices_recorded_only_for_multi_device_segments(tmp_path):
 
 
 def test_replica_gradients_are_summed_onto_primary():
-    from trashpanda.model import build_model, causal_loss
+    from frontrange.model import build_model, causal_loss
 
     config = get_recipe("tiny")
     model = build_model(config.model, seed=3)
@@ -164,7 +164,7 @@ def test_replica_gradients_are_summed_onto_primary():
 def test_worker_errors_propagate(tmp_path):
     config = get_recipe("tiny")
     dataset = _reader(tmp_path)
-    from trashpanda.model import build_model
+    from frontrange.model import build_model
 
     model = build_model(config.model, seed=config.training.seed)
     with torch.no_grad():

@@ -53,7 +53,7 @@ def test_cli_lifecycle_is_architecture_specific_and_portable(tmp_path: Path, arc
     run_cli("export", "--checkpoint", checkpoint, "--output", export)
     run_cli("provenance", "verify", export, "--json")
 
-    from trashpanda.cli import _checkpoint_model
+    from frontrange.cli import _checkpoint_model
     _, before_model, before_tokenizer = _checkpoint_model(checkpoint)
     before_inputs = torch.tensor([before_tokenizer.encode("w0 w1 w2", add_special_tokens=False)], dtype=torch.long)
     with torch.no_grad():

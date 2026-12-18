@@ -20,7 +20,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "trashpanda"
+name = "apache-frontrange"
 version = "0.1.0"
 description = "Deterministic tiny causal language model training"
 readme = "README.md"
@@ -41,7 +41,7 @@ test = ["pytest>=7"]
 provenance = ["cryptography>=41"]
 
 [project.scripts]
-trashpanda = "trashpanda.cli:main"
+frontrange = "frontrange.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
@@ -50,7 +50,7 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-trashpanda = ["provenance/schemas/*.json"]
+frontrange = ["provenance/schemas/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

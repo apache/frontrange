@@ -89,7 +89,7 @@ The [roadmap](docs/roadmap/README.md) tracks remaining first-model work.
 
 [Browse the technical documentation](docs/README.md) or [preview the website locally](website/README.md).
 
-- [Google Colab walkthrough](examples/trashpanda_colab.ipynb) · [Open in Colab](https://colab.research.google.com/github/apache/frontrange/blob/main/examples/trashpanda_colab.ipynb):
+- [Google Colab walkthrough](examples/frontrange_colab.ipynb) · [Open in Colab](https://colab.research.google.com/github/apache/frontrange/blob/main/examples/frontrange_colab.ipynb):
   select Llama or GPT-2, persist data and checkpoints in Google Drive, resume across
   sessions, and inspect/export a provenance-carrying model.
 - [CPU quickstart](docs/getting-started.md): exercise preparation, training, resume,
@@ -110,8 +110,10 @@ The [roadmap](docs/roadmap/README.md) tracks remaining first-model work.
 - [Testing and CI](docs/testing.md): run the bounded feature acceptance suite and inspect CI/release validation evidence.
 - [Data and compute examples](docs/experiments.md): optional FineWeb-Edu and A100/Colab workflows, and records of early runs.
 
-The command-line tool and Python package are still named `trashpanda`, the
-project's name before it moved to the ASF.
+The command-line tool and Python package are named `frontrange`. Identifiers
+already written into checkpoints, prepared data and provenance records, such as
+`trashpanda.checkpoint.v1` and `trashpanda-provenance.json`, keep the project's
+earlier name so that existing files still load and verify.
 
 ## Community
 

@@ -17,7 +17,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""Sample active Apache GitHub repositories into trashpanda's JSONL contract.
+"""Sample active Apache GitHub repositories into frontrange's JSONL contract.
 
 Each selected repository is shallow-cloned at its current default-branch commit.
 Only tracked source files that carry the ASF license header are kept, so code
@@ -34,7 +34,7 @@ records which repository and commit every token came from):
     OUT/repos.json                  the full candidate list used for sampling
     OUT/manifest.json               selection, filters, commits, counts
     OUT/prepare-args.txt            --train/--validation/--source-descriptor
-                                    arguments for `trashpanda prepare`, in order
+                                    arguments for `frontrange prepare`, in order
 
 Needs only the Python standard library and git. The repository list comes from
 the GitHub API (set GITHUB_TOKEN for a higher rate limit), or from --repo-list.
@@ -91,7 +91,7 @@ def fetch_repo_list(org: str, token: str | None) -> list[dict]:
     page = 1
     while True:
         url = f"https://api.github.com/orgs/{org}/repos?type=public&per_page=100&page={page}"
-        request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "trashpanda-collector"})
+        request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "frontrange-collector"})
         if token:
             request.add_header("Authorization", f"Bearer {token}")
         with urllib.request.urlopen(request, timeout=60) as response:

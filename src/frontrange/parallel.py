@@ -105,7 +105,7 @@ class ReplicaSet:
                 raise RuntimeError("replica parameters do not line up with the primary model")
         self._autocast_enabled = autocast_enabled
         self._autocast_dtype = autocast_dtype
-        self._pool = ThreadPoolExecutor(max_workers=len(self.devices), thread_name_prefix="trashpanda-replica")
+        self._pool = ThreadPoolExecutor(max_workers=len(self.devices), thread_name_prefix="frontrange-replica")
 
     def close(self) -> None:
         self._pool.shutdown(wait=True)

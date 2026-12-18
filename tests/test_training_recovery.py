@@ -24,11 +24,11 @@ import pytest
 import torch
 import numpy as np
 
-from trashpanda.config import model_recipe
-from trashpanda.data import SequenceReader
-from trashpanda.train import train
-from trashpanda.checkpoint import restore_rng_state
-from trashpanda.model import build_model
+from frontrange.config import model_recipe
+from frontrange.data import SequenceReader
+from frontrange.train import train
+from frontrange.checkpoint import restore_rng_state
+from frontrange.model import build_model
 
 from .helpers import make_prepared_fixture
 
@@ -93,7 +93,7 @@ def test_resume_restores_rng_and_rejects_architecture_change(tmp_path: Path):
 
 def test_deterministic_seeding_is_strict_not_warning_only():
     import torch
-    from trashpanda.train import seed_everything
+    from frontrange.train import seed_everything
 
     enabled = torch.are_deterministic_algorithms_enabled()
     warn_only = torch.is_deterministic_algorithms_warn_only_enabled()

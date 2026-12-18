@@ -28,10 +28,10 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from trashpanda.federation.bundles import load_round_bundle
-from trashpanda.federation.provenance import export_federation
-from trashpanda.federation.runner import make_demo_config, run_federation
-from trashpanda.provenance import inspect_bundle, verify_bundle
+from frontrange.federation.bundles import load_round_bundle
+from frontrange.federation.provenance import export_federation
+from frontrange.federation.runner import make_demo_config, run_federation
+from frontrange.provenance import inspect_bundle, verify_bundle
 
 from .conftest import run_cli
 

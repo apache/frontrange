@@ -17,9 +17,9 @@
   under the License.
 -->
 
-# Benchmarking checkpoints: `trashpanda bench`
+# Benchmarking checkpoints: `frontrange bench`
 
-`trashpanda bench` scores trashpanda checkpoints and public models with the same
+`frontrange bench` scores frontrange checkpoints and public models with the same
 code, and reports every number with a 95% interval. It keeps every scored item,
 so two results can be compared item by item later.
 
@@ -27,26 +27,26 @@ so two results can be compared item by item later.
 
 ```bash
 # One model, offline tasks only (a minute on a GPU)
-python -m trashpanda bench run --model /data/runs/trial-40m/checkpoints \
+python -m frontrange bench run --model /data/runs/trial-40m/checkpoints \
     --tasks quick --device cuda --output /data/bench/trial-40m-quick
 
 # The standard suite, with held-out bits per byte on the run's own validation data
-python -m trashpanda bench run --model /data/runs/trial-40m/checkpoints \
+python -m frontrange bench run --model /data/runs/trial-40m/checkpoints \
     --tasks standard --data /data/datasets/mix-a60-s1-f60000-mistral \
     --device cuda --output /data/bench/trial-40m
 
 # A public baseline, scored the same way
-python -m trashpanda bench run --model hf:EleutherAI/pythia-70m --tasks standard \
+python -m frontrange bench run --model hf:EleutherAI/pythia-70m --tasks standard \
     --data /data/datasets/mix-a60-s1-f60000-mistral --device cuda --output /data/bench/pythia-70m
 
 # Side by side, and a paired comparison (B minus A)
-python -m trashpanda bench table /data/bench/trial-40m /data/bench/pythia-70m
-python -m trashpanda bench compare /data/bench/trial-40m /data/bench/apache-110m
+python -m frontrange bench table /data/bench/trial-40m /data/bench/pythia-70m
+python -m frontrange bench compare /data/bench/trial-40m /data/bench/apache-110m
 ```
 
 `--model` takes a checkpoint file, a run folder (its newest checkpoint), or
 `hf:NAME[@REVISION]` for any Hugging Face causal LM, including a folder written
-by `trashpanda export`. A checkpoint and its export score identically.
+by `frontrange export`. A checkpoint and its export score identically.
 
 ## Tasks
 
@@ -60,7 +60,7 @@ by `trashpanda export`. A checkpoint and its export score identically.
 | `probes` | Five greedy completions graded by pattern, including the bug-fix prompts. Too few to be a score: read the completions. | `pass` |
 
 Suites: `quick` (offline), `code`, `english`, `standard` (all but openbookqa).
-`python -m trashpanda bench tasks` lists them.
+`python -m frontrange bench tasks` lists them.
 
 ## Why these metrics
 
@@ -72,7 +72,7 @@ al. 2025, "DataDecide"). Every task reports both kinds.
 
 Held-out fit is reported per source and in bits per UTF-8 byte (Paloma), so a
 model with a different tokenizer is compared fairly. Sequences are split at EOS
-and each piece is scored from a document start, the way trashpanda trains.
+and each piece is scored from a document start, the way frontrange trains.
 
 ## Intervals and comparisons
 
@@ -91,15 +91,15 @@ change to data or recipe matters, measure how much the same recipe varies:
 ```bash
 # Retrain the same recipe with other seeds (same data, same tokens)
 echo '{"seed": 2}' > /tmp/seed2.json
-python -m trashpanda train --recipe 40m-titanx --data DATA --tokens 100000000 \
+python -m frontrange train --recipe 40m-titanx --data DATA --tokens 100000000 \
     --config /tmp/seed2.json --gpus 2 --output /data/runs/trial-40m-seed2
 
 # Score each, then measure the spread
-python -m trashpanda bench noise /data/bench/trial-40m /data/bench/trial-40m-seed2 \
+python -m frontrange bench noise /data/bench/trial-40m /data/bench/trial-40m-seed2 \
     /data/bench/trial-40m-seed3 --output /data/bench/noise-40m.json
 
 # Comparisons then count a difference only when it is beyond seed noise
-python -m trashpanda bench compare A B --noise /data/bench/noise-40m.json
+python -m frontrange bench compare A B --noise /data/bench/noise-40m.json
 ```
 
 Two single runs of the same recipe differ by about √2 × the seed SD, so with

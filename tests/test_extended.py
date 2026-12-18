@@ -22,9 +22,9 @@ from pathlib import Path
 import pytest
 import torch
 
-from trashpanda.config import model_recipe
-from trashpanda.data import SequenceReader
-from trashpanda.train import train
+from frontrange.config import model_recipe
+from frontrange.data import SequenceReader
+from frontrange.train import train
 
 from .helpers import make_prepared_fixture
 

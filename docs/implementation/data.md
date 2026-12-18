@@ -28,7 +28,7 @@ separate train and validation paths. Each nonblank line must be a JSON object
 containing a nonempty string `text` (or the selected text field). Identical input
 paths across splits are rejected; duplicated content is not detected.
 
-[`prepare_splits()`](../../src/trashpanda/prepare.py) encodes each document without
+[`prepare_splits()`](../../src/frontrange/prepare.py) encodes each document without
 implicit special tokens, explicitly appends one EOS, and packs the token stream
 into complete context-length sequences. The incomplete final tail is counted and
 dropped separately for each split. It does not clean, deduplicate, classify,
@@ -57,7 +57,7 @@ sampled rows. Counts use the source of each target token, exclude each sequence'
 first context token, include repeated sampling only when the caller samples a row
 again, and keep dropped tails separate.
 
-[`SequenceReader`](../../src/trashpanda/data.py) checks shard sizes and SHA-256s by
+[`SequenceReader`](../../src/frontrange/data.py) checks shard sizes and SHA-256s by
 default and memory-maps sequences. A length-L row yields `row[:-1]` inputs and
 `row[1:]` targets: **L−1 prediction targets**, not L. Sequences can cross document
 boundaries; no padding is introduced.

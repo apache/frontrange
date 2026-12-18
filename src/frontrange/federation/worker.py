@@ -15,6 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
+"""Private worker entry point used by the local subprocess runner."""
 from __future__ import annotations
 
 import argparse
@@ -22,25 +23,26 @@ from pathlib import Path
 
 from .bundles import load_round_bundle
 from .config import FederationConfig
+from .participant import train_local_round
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--round", dest="round_path", type=Path, required=True)
-    parser.add_argument("--data", type=Path, required=True)
+    parser = argparse.ArgumentParser(prog="frontrange federation worker")
     parser.add_argument("--config", type=Path, required=True)
-    parser.add_argument("--max-batches", type=int)
+    parser.add_argument("--round", dest="round_path", type=Path, required=True)
+    parser.add_argument("--participant", required=True)
+    parser.add_argument("--private", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--fail-after-steps", type=int)
     args = parser.parse_args(argv)
+    config = FederationConfig.from_file(args.config)
+    participant = next((item for item in config.participants if item.participant_id == args.participant), None)
+    if participant is None:
+        raise ValueError(f"unknown participant: {args.participant}")
     import torch
     torch.set_num_threads(1)
-    config = FederationConfig.from_file(args.config)
-    bundle = load_round_bundle(args.round_path)
-    model = __import__("trashpanda.model", fromlist=["build_model"]).build_model(config.model_config.model, seed=config.seed)
-    model.load_state_dict(bundle.state)
-    dataset = __import__("trashpanda.data", fromlist=["SequenceReader"]).SequenceReader(args.data, split="validation")
-    result = __import__("trashpanda.evaluate", fromlist=["evaluate"]).evaluate(model, dataset, max_batches=args.max_batches)
-    import json
-    print(json.dumps(result.__dict__, sort_keys=True))
+    path = train_local_round(load_round_bundle(args.round_path), config, participant, args.private, args.output, fail_after_steps=args.fail_after_steps)
+    print(path)
     return 0
 
 

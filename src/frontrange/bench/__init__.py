@@ -15,4 +15,4 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""trashpanda bench: evaluate checkpoints and public baselines with error bars."""
+"""frontrange bench: evaluate checkpoints and public baselines with error bars."""

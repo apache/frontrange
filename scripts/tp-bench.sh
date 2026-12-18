@@ -17,7 +17,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# tp-bench.sh: score our trashpanda runs and public baselines the same way,
+# tp-bench.sh: score our frontrange runs and public baselines the same way,
 # then print a side-by-side table and paired comparisons.
 #
 #   scripts/tp-bench.sh                      # every run under /data/runs + baselines
@@ -34,7 +34,7 @@
 #   --out DIR              results                              [/data/bench]
 #   --redo                 score again even if a result exists
 #   --force                score even while something else is using the GPUs
-#   --noise FILE           noise.json from `trashpanda bench noise`: comparisons
+#   --noise FILE           noise.json from `frontrange bench noise`: comparisons
 #                          between our runs then count only differences beyond
 #                          seed noise
 #   --fans on|max|off      on: tp-fans.py drives the GPU blowers and case fans on
@@ -47,7 +47,7 @@
 # is a reference, not a fair held-out number.
 set -euo pipefail
 
-REPO=${TP_REPO:-/data/src/trashpanda}
+REPO=${TP_REPO:-/data/src/frontrange}
 PY=${TP_PY:-$REPO/.venv/bin/python}
 RUNS_DIR=${TP_RUNS:-/data/runs}
 export HF_HOME=${HF_HOME:-/data/models/huggingface}
@@ -145,7 +145,7 @@ echo
 echo "== fetching public datasets once (cached under $HF_HOME)"
 "$PY" - "$TASKS" <<'PY' || echo "  some datasets could not be fetched; those tasks will be skipped"
 import sys
-from trashpanda.bench import tasks
+from frontrange.bench import tasks
 names = tasks.resolve(sys.argv[1].split(","))
 loaders = {"hellaswag": ("Rowan/hellaswag", None, "validation"), "arc-easy": ("allenai/ai2_arc", "ARC-Easy", "test"),
            "arc-challenge": ("allenai/ai2_arc", "ARC-Challenge", "test"), "sciq": ("allenai/sciq", None, "test"),
@@ -171,7 +171,7 @@ score() {  # name spec exclude gpu
   [[ -n $LIMIT ]] && args+=(--limit "$LIMIT")
   echo "  [gpu$gpu] $name: scoring..."
   local t0=$SECONDS
-  if CUDA_VISIBLE_DEVICES=$gpu "$PY" -m trashpanda bench run "${args[@]}" > "$OUT/$name.log" 2>&1; then
+  if CUDA_VISIBLE_DEVICES=$gpu "$PY" -m frontrange bench run "${args[@]}" > "$OUT/$name.log" 2>&1; then
     echo "  [gpu$gpu] $name: done in $(( (SECONDS - t0) / 60 )) min"
   else
     echo "  [gpu$gpu] $name: finished with skipped tasks or errors, see $OUT/$name.log"
@@ -206,7 +206,7 @@ done
 
 echo
 echo "== all models (95% intervals; ↑ higher is better, ↓ lower is better)"
-"$PY" -m trashpanda bench table "${results[@]}" | tee "$OUT/table.md"
+"$PY" -m frontrange bench table "${results[@]}" | tee "$OUT/table.md"
 
 ours=()
 for run in $RUNS; do [[ -f $OUT/$run/result.json ]] && ours+=("$OUT/$run"); done
@@ -216,7 +216,7 @@ if ((${#ours[@]} > 1)); then
     echo "== A = $(basename "${ours[0]}"), B = $(basename "${ours[i]}") (paired, B − A)"
     noise_args=()
     [[ -n $NOISE ]] && noise_args=(--noise "$NOISE")
-    "$PY" -m trashpanda bench compare "${ours[0]}" "${ours[i]}" "${noise_args[@]}" | tee "$OUT/compare-$(basename "${ours[0]}")-vs-$(basename "${ours[i]}").md"
+    "$PY" -m frontrange bench compare "${ours[0]}" "${ours[i]}" "${noise_args[@]}" | tee "$OUT/compare-$(basename "${ours[0]}")-vs-$(basename "${ours[i]}").md"
   done
 fi
 echo

@@ -233,7 +233,7 @@ def load_checkpoint(path: str | Path, *, model: Any, optimizer: Any | None = Non
     checkpoint = Path(path)
     payload = torch.load(checkpoint, map_location=map_location, weights_only=True)
     if not isinstance(payload, dict) or payload.get("format") not in {"trashpanda.checkpoint.v1", "trashpanda.checkpoint.bundle.v1"}:
-        raise ValueError("not a trashpanda checkpoint")
+        raise ValueError("not a frontrange checkpoint")
     if payload.get("format") == "trashpanda.checkpoint.bundle.v1":
         try:
             from safetensors.torch import load_file

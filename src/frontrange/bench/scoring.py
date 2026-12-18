@@ -15,7 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""Log-likelihood scoring for trashpanda checkpoints and Hugging Face models.
+"""Log-likelihood scoring for frontrange checkpoints and Hugging Face models.
 
 Every task reduces to two questions a causal LM can answer:
 
@@ -24,7 +24,7 @@ Every task reduces to two questions a causal LM can answer:
 * how many bits does the model need for a whole TEXT (held-out bits per byte).
 
 Both are computed the same way for our checkpoints and for public baselines
-(GPT-2, Pythia, SmolLM2, or a trashpanda export), so scores are comparable.
+(GPT-2, Pythia, SmolLM2, or a frontrange export), so scores are comparable.
 Cross-tokenizer comparisons use bits per byte of UTF-8 text, never per token.
 """
 from __future__ import annotations
@@ -150,8 +150,8 @@ def _sha256_file(path: Path) -> str:
 
 
 def load_scorer(spec: str, *, device: str = "cpu", batch_size: int = 32, hash_weights: bool = True) -> Scorer:
-    """``spec`` is a trashpanda checkpoint (file, or run folder = newest),
-    ``hf:REPO_OR_FOLDER[@REVISION]`` for any causal LM (a trashpanda export
+    """``spec`` is a frontrange checkpoint (file, or run folder = newest),
+    ``hf:REPO_OR_FOLDER[@REVISION]`` for any causal LM (a frontrange export
     folder included)."""
     if spec.startswith("hf:"):
         return _load_hf(spec[3:], device=device, batch_size=batch_size)
@@ -201,7 +201,7 @@ def _load_hf(target: str, *, device: str, batch_size: int) -> Scorer:
         "context_length": max_length,
     }
     if local and (Path(name) / "trashpanda-provenance.json").is_file():
-        # trashpanda trains with one EOS between documents and no BOS, so a
+        # frontrange trains with one EOS between documents and no BOS, so a
         # document starts after EOS; score exports the way the model was trained.
         prefix = tokenizer.eos_token_id if tokenizer.eos_token_id is not None else prefix
         identity["kind"] = "trashpanda-export"

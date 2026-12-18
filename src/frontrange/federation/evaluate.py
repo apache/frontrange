@@ -44,7 +44,7 @@ def evaluate_federation(run_dir: str | Path, *, max_batches: int | None = None) 
     coordinator.close()
     results: dict[str, dict[str, Any]] = {}
     for participant in config.participants:
-        command = [sys.executable, "-m", "trashpanda.federation.eval_worker", "--round", str(round_path), "--data", participant.data_dir, "--config", str(root / "config.json")]
+        command = [sys.executable, "-m", "frontrange.federation.eval_worker", "--round", str(round_path), "--data", participant.data_dir, "--config", str(root / "config.json")]
         if max_batches is not None:
             command.extend(["--max-batches", str(max_batches)])
         environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}

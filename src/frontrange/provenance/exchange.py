@@ -17,7 +17,7 @@
 
 """Optional, explicitly invoked exchange/publication adapters.
 
-The local Trashpanda contract remains authoritative.  The adapter targets the
+The local Front Range contract remains authoritative.  The adapter targets the
 versioned Apache Sourcelume 0.0.1 dataset record shape where fields map cleanly
 and preserves all other local evidence under an extension object.
 """

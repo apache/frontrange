@@ -17,7 +17,7 @@
 
 import pytest
 
-from trashpanda.train import TokenBudgetSchedule
+from frontrange.train import TokenBudgetSchedule
 
 pytestmark = pytest.mark.unit
 

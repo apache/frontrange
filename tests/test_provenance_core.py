@@ -19,7 +19,7 @@ import json
 
 import pytest
 
-from trashpanda.provenance import (
+from frontrange.provenance import (
     DuplicateKeyError,
     build_bundle_manifest,
     canonical_bytes,
@@ -28,13 +28,13 @@ from trashpanda.provenance import (
     parse_json,
     verify_bundle,
 )
-from trashpanda.provenance.exchange import to_sourcelume
-from trashpanda.provenance.policy import evaluate_policy, example_policy
-from trashpanda.provenance.signing import sign_manifest, verify_detached_signature
-from trashpanda.prepare import prepare_splits
-from trashpanda.tokenizer import TinyWordLevelTokenizer
-from trashpanda.data import SequenceReader
-from trashpanda.cli import main
+from frontrange.provenance.exchange import to_sourcelume
+from frontrange.provenance.policy import evaluate_policy, example_policy
+from frontrange.provenance.signing import sign_manifest, verify_detached_signature
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import TinyWordLevelTokenizer
+from frontrange.data import SequenceReader
+from frontrange.cli import main
 
 pytestmark = pytest.mark.unit
 

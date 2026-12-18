@@ -23,12 +23,12 @@ import argparse, json, subprocess, sys, time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
-from trashpanda.cli import _tokenizer_from_prepared
-from trashpanda.config import get_recipe
-from trashpanda.data import SequenceReader
-from trashpanda.evaluate import evaluate, evaluation_record, sample_text
-from trashpanda.export import export_hf
-from trashpanda.train import train
+from frontrange.cli import _tokenizer_from_prepared
+from frontrange.config import get_recipe
+from frontrange.data import SequenceReader
+from frontrange.evaluate import evaluate, evaluation_record, sample_text
+from frontrange.export import export_hf
+from frontrange.train import train
 
 def main():
  p=argparse.ArgumentParser(description=__doc__)

@@ -62,7 +62,7 @@ Padding is field index zero and never valid. Anchor answer slots encode the
 answer category; structured state labels supervise a separate working-state
 classifier during training only. No answer/state targets are part of encoded
 prompts or record inputs. The exact task templates are in
-[`tasks.py`](../../src/trashpanda/cognition/tasks.py); whitespace tokenizers
+[`tasks.py`](../../src/frontrange/cognition/tasks.py); whitespace tokenizers
 are pinned per language, with a 96-token input cap and an 8-token output cap.
 
 | Stage | Trainable parameters | Input/target |
@@ -87,7 +87,7 @@ wire, frozen anchor, and stage/cursor; `model.safetensors` contains local weight
 `tokenizers.json` supplies local vocabulary, and checkpoints additionally have
 `optimizer.pt` for the trusted optimizer/sampler/RNG state. `memory.json` is a
 logical snapshot when present. Neither a native Hugging Face export nor an
-`AutoModel` bundle; the runtime entry point is `trashpanda cognition run`.
+`AutoModel` bundle; the runtime entry point is `frontrange cognition run`.
 
 ## Audit and recovery guarantees
 

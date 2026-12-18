@@ -30,7 +30,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from trashpanda.provenance import build_bundle_manifest, make_record, sha256_file
+from frontrange.provenance import build_bundle_manifest, make_record, sha256_file
 
 
 def _now() -> str:
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError as exc:
         raise SystemExit("install PyTorch to run the 100-parameter provenance fixture") from exc
 
-    with tempfile.TemporaryDirectory(prefix="trashpanda-provenance-demo-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="frontrange-provenance-demo-") as temporary:
         work = Path(temporary)
         sources = []
         for name, values in (("A", [0, 1, 2, 3, 0, 1]), ("B", [3, 2, 1, 0, 3, 2])):

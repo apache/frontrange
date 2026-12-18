@@ -43,16 +43,16 @@ jobs:
         run: python -m twine check dist/*
       - name: Create clean environment outside checkout
         run: |
-          python -m venv "$RUNNER_TEMP/trashpanda-release-venv"
-          "$RUNNER_TEMP/trashpanda-release-venv/bin/python" -m pip install --upgrade pip
-          "$RUNNER_TEMP/trashpanda-release-venv/bin/python" -m pip install dist/*.whl 'pytest>=7' 'cryptography>=41'
+          python -m venv "$RUNNER_TEMP/frontrange-release-venv"
+          "$RUNNER_TEMP/frontrange-release-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/frontrange-release-venv/bin/python" -m pip install dist/*.whl 'pytest>=7' 'cryptography>=41'
       - name: Run installed-package acceptance smoke
         run: |
-          mkdir -p "$RUNNER_TEMP/trashpanda-smoke"
-          cd "$RUNNER_TEMP/trashpanda-smoke"
-          env -u PYTHONPATH "$RUNNER_TEMP/trashpanda-release-venv/bin/python" -c 'import trashpanda, pathlib; p=pathlib.Path(trashpanda.__file__).resolve(); assert "site-packages" in str(p), p; print(p)'
+          mkdir -p "$RUNNER_TEMP/frontrange-smoke"
+          cd "$RUNNER_TEMP/frontrange-smoke"
+          env -u PYTHONPATH "$RUNNER_TEMP/frontrange-release-venv/bin/python" -c 'import frontrange, pathlib; p=pathlib.Path(frontrange.__file__).resolve(); assert "site-packages" in str(p), p; print(p)'
           cp "$GITHUB_WORKSPACE/scripts/release_smoke.py" .
-          env -u PYTHONPATH HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 "$RUNNER_TEMP/trashpanda-release-venv/bin/python" release_smoke.py
+          env -u PYTHONPATH HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 "$RUNNER_TEMP/frontrange-release-venv/bin/python" release_smoke.py
       - name: Hash and retain evidence
         if: always()
         run: |
@@ -64,4 +64,4 @@ jobs:
           name: release-validation-${{ github.run_id }}
           path: |
             dist/
-            ${{ runner.temp }}/trashpanda-smoke/
+            ${{ runner.temp }}/frontrange-smoke/

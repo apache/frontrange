@@ -17,7 +17,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""Bounded smoke test for an installed Trashpanda distribution.
+"""Bounded smoke test for an installed Front Range distribution.
 
 The script intentionally runs outside the source checkout in release CI. It
 uses only generated text and validates all model adapters plus federation.
@@ -32,14 +32,14 @@ import tempfile
 
 
 def run(*args: str, cwd: Path) -> str:
-    result = subprocess.run([sys.executable, "-m", "trashpanda", *args], cwd=cwd, text=True, capture_output=True, timeout=180)
+    result = subprocess.run([sys.executable, "-m", "frontrange", *args], cwd=cwd, text=True, capture_output=True, timeout=180)
     if result.returncode:
         raise SystemExit(f"failed: {' '.join(args)}\nstdout={result.stdout}\nstderr={result.stderr}")
     return result.stdout
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="trashpanda-release-smoke-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="frontrange-release-smoke-") as temporary:
         root = Path(temporary)
         train = root / "train.jsonl"
         validation = root / "validation.jsonl"

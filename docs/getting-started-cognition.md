@@ -27,14 +27,14 @@ language ability. See the [wire contract](implementation/cognition.md) and the
 [research protocol and status](https://github.com/AtA-Systems/trashpanda-research/blob/eb7ffa5c9b31063518f3450f521741f605ad8fd7/docs/experiments/latent-core-protocol.md).
 
 ```sh
-uv run trashpanda cognition show-config --recipe latent-core-tiny
-uv run trashpanda cognition prepare --recipe latent-core-tiny --output work/data
-uv run trashpanda cognition train --recipe latent-core-tiny --data work/data --output work/train --max-updates 2
-uv run trashpanda cognition train --resume work/train/boundary-00-00002
-uv run trashpanda cognition evaluate --checkpoint work/train/boundary-11-00000 --data work/data --output work/report --split test
-uv run trashpanda cognition export --checkpoint work/train/boundary-11-00000 --output work/bundle --include-synthetic-memory
+uv run frontrange cognition show-config --recipe latent-core-tiny
+uv run frontrange cognition prepare --recipe latent-core-tiny --output work/data
+uv run frontrange cognition train --recipe latent-core-tiny --data work/data --output work/train --max-updates 2
+uv run frontrange cognition train --resume work/train/boundary-00-00002
+uv run frontrange cognition evaluate --checkpoint work/train/boundary-11-00000 --data work/data --output work/report --split test
+uv run frontrange cognition export --checkpoint work/train/boundary-11-00000 --output work/bundle --include-synthetic-memory
 mv work/bundle work/relocated
-uv run trashpanda provenance verify work/relocated
+uv run frontrange provenance verify work/relocated
 ```
 
 `prepare` and new `train` accept a strict JSON `--config FILE`; they must agree
@@ -58,7 +58,7 @@ Write `work/episodes.jsonl` (one JSON object per line):
 ```
 
 ```sh
-uv run trashpanda cognition run --bundle work/relocated --input work/episodes.jsonl --output work/answers.jsonl --memory work/session --depth 2
+uv run frontrange cognition run --bundle work/relocated --input work/episodes.jsonl --output work/answers.jsonl --memory work/session --depth 2
 ```
 
 Omit `--depth` for learned adaptive execution. Each record reports status,
@@ -91,10 +91,10 @@ Inspect resolved stages/budgets with `show-config`; both recipe names are
 `latent-core-tiny` and `latent-core-research`. For example:
 
 ```sh
-uv run trashpanda cognition show-config --recipe latent-core-tiny --config examples/latent-core-tiny.json
-uv run trashpanda cognition train --resume work/train/boundary-01-00000 --stage core --max-updates 2 --output work/core-continuation
-uv run trashpanda cognition evaluate --checkpoint work/train/boundary-11-00000 --data work/data --output work/validation --split validation --protocol smoke
-uv run trashpanda cognition run --bundle work/relocated --input work/episodes.jsonl --output work/swapped.jsonl --swap core --depth 2
+uv run frontrange cognition show-config --recipe latent-core-tiny --config examples/latent-core-tiny.json
+uv run frontrange cognition train --resume work/train/boundary-01-00000 --stage core --max-updates 2 --output work/core-continuation
+uv run frontrange cognition evaluate --checkpoint work/train/boundary-11-00000 --data work/data --output work/validation --split validation --protocol smoke
+uv run frontrange cognition run --bundle work/relocated --input work/episodes.jsonl --output work/swapped.jsonl --swap core --depth 2
 ```
 
 Use a **fresh memory directory** when changing a swap or depth. Replacement
@@ -110,7 +110,7 @@ The default smoke protocol demonstrates execution only. Research evaluation
 requires a completed research-recipe checkpoint, not a tiny or unfinished run:
 
 ```sh
-uv run trashpanda cognition evaluate --checkpoint research/boundary-11-00000 --data research/data --output research/report --split test --protocol research
+uv run frontrange cognition evaluate --checkpoint research/boundary-11-00000 --data research/data --output research/report --split test --protocol research
 ```
 
 **The current research command is intentionally partial:** it measures modular

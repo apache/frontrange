@@ -42,10 +42,10 @@ idempotent while conflicting retries fail.
 The supported commands are:
 
 ```bash
-python -m trashpanda federate demo --output /tmp/trashpanda-fed-demo
-python -m trashpanda federate evaluate --run /tmp/trashpanda-fed-demo/run
-python -m trashpanda federate export --run /tmp/trashpanda-fed-demo/run --output /tmp/trashpanda-fed-export
-python -m trashpanda provenance verify /tmp/trashpanda-fed-export --json
+python -m frontrange federate demo --output /tmp/frontrange-fed-demo
+python -m frontrange federate evaluate --run /tmp/frontrange-fed-demo/run
+python -m frontrange federate export --run /tmp/frontrange-fed-demo/run --output /tmp/frontrange-fed-export
+python -m frontrange provenance verify /tmp/frontrange-fed-export --json
 ```
 
 `federate run --config CONFIG --output RUN` runs an explicitly prepared local

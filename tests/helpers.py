@@ -24,8 +24,8 @@ from typing import Any
 
 import torch
 
-from trashpanda.prepare import prepare_splits
-from trashpanda.tokenizer import TinyWordLevelTokenizer
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import TinyWordLevelTokenizer
 
 
 def make_prepared_fixture(root: Path, *, rows: int = 8, offset: int = 0) -> Path:

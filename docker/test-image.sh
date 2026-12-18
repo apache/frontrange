@@ -17,14 +17,14 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# Test a trashpanda image on this host, from GPU visibility through to a
+# Test a frontrange image on this host, from GPU visibility through to a
 # Hugging Face transformers load and (optionally) vLLM serving.
 #
 #   docker/test-image.sh IMAGE [--data DIR] [--gpus N] [--steps N] [--vllm] [--out DIR]
 #                        [--device DEV] [--gpu-memory-fraction F] [--recipe R] [--microbatch-size N]
 #                        [--hub-model REPO]
 #
-#   IMAGE     e.g. trashpanda:dev-pascal or ghcr.io/apache/frontrange:0.1.0-modern-cu130
+#   IMAGE     e.g. frontrange:dev-pascal or ghcr.io/apache/frontrange:0.1.0-modern-cu130
 #   --data    a prepared dataset on the host (e.g. /data/datasets/fw-40m-titanx);
 #             enables the GPU training run. Mounted read-only.
 #   --gpus    GPUs for the GPU run and the multi-GPU tests (default: all visible)
@@ -33,8 +33,8 @@
 #   --out     where reports and the GPU run's export go (default ./test-results/<tag>-<time>)
 #   --device  which GPU(s) the containers get: a docker --gpus value, e.g. all (default),
 #             device=0, or device=MIG-<uuid> for one MIG slice
-#   --gpu-memory-fraction  cap trashpanda at this share of each GPU's memory, e.g. 0.2 on a
-#             card shared with a vLLM server (sets TRASHPANDA_CUDA_MEMORY_FRACTION)
+#   --gpu-memory-fraction  cap frontrange at this share of each GPU's memory, e.g. 0.2 on a
+#             card shared with a vLLM server (sets FRONTRANGE_CUDA_MEMORY_FRACTION)
 #   --recipe / --microbatch-size  recipe for the GPU run (default 40m-titanx at its default size)
 #   --hub-model  a published model, e.g. ata-systems/trashpanda-40m-titanx: pull it from Hugging
 #             Face inside the container, verify provenance, load and generate; with --vllm,
@@ -42,7 +42,7 @@
 #
 # Stages, each must pass (vLLM may SKIP on Pascal):
 #   1 gpu-visible   nvidia-smi inside the container sees the GPUs
-#   2 unit-tests    trashpanda's CPU unit + acceptance suite inside the image
+#   2 unit-tests    frontrange's CPU unit + acceptance suite inside the image
 #   3 multi-gpu     tests/test_multi_device.py (only with 2+ GPUs)
 #   4 e2e-tiny      offline tiny run -> export -> transformers equivalence
 #   5 e2e-gpu       40m-titanx on CUDA -> export -> transformers on GPU (needs --data)
@@ -79,7 +79,7 @@ fi
 HF_CACHE=${HF_HOME:-$HOME/.cache/huggingface}
 
 RUN=(docker run --rm --gpus "$DEVICE" --ipc=host --shm-size=8g --user "$(id -u):$(id -g)" -e HOME=/work -v "$OUT:/out" -v "$HF_CACHE:/hf")
-[[ -n "$FRACTION" ]] && RUN+=(-e "TRASHPANDA_CUDA_MEMORY_FRACTION=$FRACTION")
+[[ -n "$FRACTION" ]] && RUN+=(-e "FRONTRANGE_CUDA_MEMORY_FRACTION=$FRACTION")
 GPU_RUN_ARGS=(--recipe "$RECIPE")
 [[ -n "$MB" ]] && GPU_RUN_ARGS+=(--microbatch-size "$MB")
 declare -A RESULT
@@ -103,16 +103,16 @@ docker image inspect "$IMAGE" --format 'labels: {{json .Config.Labels}}' 2>/dev/
 stage gpu-visible "${RUN[@]}" "$IMAGE" nvidia-smi
 # CPU-only stages hide the GPUs, so they pass on any host and any flavor.
 CPU_ONLY=(-e CUDA_VISIBLE_DEVICES= -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1)
-stage unit-tests "${RUN[@]}" "${CPU_ONLY[@]}" -w /opt/trashpanda "$IMAGE" \
+stage unit-tests "${RUN[@]}" "${CPU_ONLY[@]}" -w /opt/frontrange "$IMAGE" \
   python -m pytest -q -p no:cacheprovider -m "unit or acceptance"
 if [[ "$GPUS" -ge 2 ]]; then
-  stage multi-gpu "${RUN[@]}" -w /opt/trashpanda "$IMAGE" \
+  stage multi-gpu "${RUN[@]}" -w /opt/frontrange "$IMAGE" \
     python -m pytest -q -p no:cacheprovider tests/test_multi_device.py
 fi
-stage e2e-tiny "${RUN[@]}" "${CPU_ONLY[@]}" "$IMAGE" python /opt/trashpanda/docker/tests/e2e.py --mode tiny --out /out/e2e-tiny
+stage e2e-tiny "${RUN[@]}" "${CPU_ONLY[@]}" "$IMAGE" python /opt/frontrange/docker/tests/e2e.py --mode tiny --out /out/e2e-tiny
 if [[ -n "$DATA" ]]; then
   stage e2e-gpu "${RUN[@]}" -v "$DATA:/data/prepared:ro" "$IMAGE" \
-    python /opt/trashpanda/docker/tests/e2e.py --mode gpu --data /data/prepared --gpus "$GPUS" --steps "$STEPS" "${GPU_RUN_ARGS[@]}" --out /out/e2e-gpu
+    python /opt/frontrange/docker/tests/e2e.py --mode gpu --data /data/prepared --gpus "$GPUS" --steps "$STEPS" "${GPU_RUN_ARGS[@]}" --out /out/e2e-gpu
   if [[ $VLLM -eq 1 ]]; then
     if [[ ${RESULT[e2e-gpu]} == PASS ]]; then
       stage vllm "$HERE/tests/vllm_smoke.sh" "$OUT/e2e-gpu/export"
@@ -123,7 +123,7 @@ if [[ -n "$DATA" ]]; then
 fi
 
 if [[ -n "$HUB" ]]; then
-  stage hub-model "${RUN[@]}" "$IMAGE" python /opt/trashpanda/docker/tests/e2e.py --mode hub --hub-model "$HUB" --out /out/hub-model
+  stage hub-model "${RUN[@]}" "$IMAGE" python /opt/frontrange/docker/tests/e2e.py --mode hub --hub-model "$HUB" --out /out/hub-model
   if [[ $VLLM -eq 1 ]]; then
     stage vllm-hub env HF_HOME="$HF_CACHE" "$HERE/tests/vllm_smoke.sh" "$HUB"
   fi
