@@ -40,6 +40,7 @@ from typing import Any, Sequence
 
 from . import stats
 from .tasks import TASKS, resolve
+from .._io import atomic_file
 
 SCHEMA = "trashpanda.bench.result/1"
 
@@ -99,8 +100,18 @@ def breakdown(task: Any, records: list[dict], metric: str | None = None) -> dict
 
 def run(model_spec: str, task_names: Sequence[str], output: Path, *, device: str = "cpu", limit: int | None = None,
         batch_size: int = 32, options: dict | None = None) -> dict:
-    from .scoring import load_scorer
+    from .scoring import load_scorer, resolve_hf_target
 
+    tasks = resolve(task_names)
+    if model_spec.startswith("hf:"):
+        name, _ = resolve_hf_target(model_spec[3:])
+        root = Path(name)
+        if root.is_dir():
+            root = root.resolve()
+            destinations = [output, output / "items", output / "result.json"]
+            destinations.extend(output / "items" / f"{task}.jsonl" for task in tasks)
+            if any(path.resolve().is_relative_to(root) for path in destinations):
+                raise ValueError("benchmark output must be outside the local model directory")
     output.mkdir(parents=True, exist_ok=True)
     (output / "items").mkdir(exist_ok=True)
     started = time.time()
@@ -113,7 +124,7 @@ def run(model_spec: str, task_names: Sequence[str], output: Path, *, device: str
         "software": _software(),
         "tasks": {},
     }
-    for name in resolve(task_names):
+    for name in tasks:
         task = TASKS[name](limit=limit, **(options or {}))
         t0 = time.time()
         try:
@@ -122,9 +133,9 @@ def run(model_spec: str, task_names: Sequence[str], output: Path, *, device: str
             print(f"  {name}: skipped ({type(exc).__name__}: {exc})", file=sys.stderr)
             result["tasks"][name] = {"error": f"{type(exc).__name__}: {exc}"}
             continue
-        with (output / "items" / f"{name}.jsonl").open("w", encoding="utf-8") as handle:
-            for record in records:
-                handle.write(json.dumps(record, sort_keys=True) + "\n")
+        # Replace the directory entry instead of truncating a possible hard link.
+        lines = ((json.dumps(record, sort_keys=True) + "\n").encode("utf-8") for record in records)
+        atomic_file(output / "items" / f"{name}.jsonl", lambda handle: handle.writelines(lines))
         metrics = aggregate(task, records)
         result["tasks"][name] = {
             "description": task.description,
@@ -137,7 +148,8 @@ def run(model_spec: str, task_names: Sequence[str], output: Path, *, device: str
         }
         print(f"  {name:14s} {_fmt(metrics.get(task.primary))}  ({len(records)} items, {time.time() - t0:.0f}s)", file=sys.stderr)
     result["seconds"] = round(time.time() - started, 1)
-    (output / "result.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    payload = (json.dumps(result, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    atomic_file(output / "result.json", lambda handle: handle.write(payload))
     return result
 
 

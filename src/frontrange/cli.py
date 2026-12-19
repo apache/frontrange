@@ -42,6 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     from .cognition.cli import register as register_cognition
     register_cognition(commands)
 
+    importer = commands.add_parser("import", help="import a local or Hub safetensors model with provenance")
+    importer.add_argument("--model", required=True, help="local directory or Hugging Face model ID")
+    importer.add_argument("--output", type=Path, required=True, help="new bundle directory")
+    importer.add_argument("--revision", help="Hub branch, tag or commit (default: main)")
+    importer.add_argument("--offline", action="store_true", help="use only local files and cached Hub snapshots")
+
     prepare = commands.add_parser("prepare", help="prepare train/validation JSONL into uint16 shards")
     prepare.add_argument("--train", type=Path, action="append", required=True)
     prepare.add_argument("--validation", type=Path, action="append", required=True)
@@ -348,6 +354,13 @@ def apply_memory_fraction(environ: Any = None) -> float | None:
 
 def _main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "import":
+        from dataclasses import asdict
+        from .importer import import_model
+
+        result = import_model(args.model, args.output, revision=args.revision, offline=args.offline)
+        print(json.dumps(asdict(result), default=str, sort_keys=True))
+        return 0
     if args.command == "cognition":
         from .cognition.cli import dispatch
         return dispatch(args)

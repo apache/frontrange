@@ -32,6 +32,7 @@ dependencies = [
   "transformers>=4.51.3",
   "tokenizers>=0.15",
   "safetensors>=0.4",
+  "huggingface-hub>=0.30",
 ]
 
 [project.optional-dependencies]

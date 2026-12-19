@@ -57,6 +57,7 @@ organization had permission to use them remains its own decision.
 | Training and checkpoint state | Llama, GPT-2, and Qwen3 recipes selected with `--model` (including the deep-and-thin `cognitive-core` recipe), token-budgeted PyTorch training, model/optimizer/RNG/sampler saves and resume support. [Supported models](docs/models.md) · [Cognitive core](docs/cognitive-core.md) · [How training and recovery work—and their limits](docs/implementation/training.md) |
 | CLI-selectable models | `--model llama`, `--model gpt2`, and `--model qwen3` use explicit native Hugging Face adapters; architecture identity is retained through checkpoints, resume, evaluation, and export. [Supported models](docs/models.md) |
 | Evaluation and model export | Loss/perplexity, sampling, and native Hugging Face model/tokenizer files, checked against the checkpoint with `scripts/run_export.py --check`. [How evaluation and export work](docs/implementation/export.md) |
+| [Pretrained model import](#import-a-pretrained-model) | Copy local or Hub safetensors weights and tokenizer files into a portable bundle for offline verification and benchmarking. |
 | Container images | `pascal` (CUDA 12.6) and `modern` (CUDA 13.0) images from one Dockerfile, a host test script through transformers and vLLM, CI publishing to GHCR, and Hugging Face publishing for exports. [Containers](docs/containers.md) |
 | Provenance-carrying checkpoints/exports | Versioned input/preparation/run/evaluation/artifact records, canonical identities, payload hashes, offline verification, and native HF export bundles. Adopters still provide policy/trust and interpret claims. [Implementation contract](docs/implementation/provenance.md) |
 | Local federated training prototype | Two local CPU participant processes, bounded round-local training, deterministic weighted averaging, crash-resumable file exchange, held-out evaluation, and portable round provenance using synthetic data. This is a research fixture, not a privacy guarantee or cross-machine service. [Federation implementation](docs/implementation/federation.md) · [Quickstart](docs/getting-started-federation.md) |
@@ -114,6 +115,49 @@ The command-line tool and Python package are named `frontrange`. Identifiers
 already written into checkpoints, prepared data and provenance records, such as
 `trashpanda.checkpoint.v1` and `trashpanda-provenance.json`, keep the project's
 earlier name so that existing files still load and verify.
+
+## Import a pretrained model
+
+After [installing the package](docs/getting-started.md), choose a new output
+directory. The first command downloads the model into the Hugging Face cache
+and creates an independent copy. Allow space for both.
+
+```bash
+frontrange import --model Qwen/Qwen3-0.6B --output models/qwen3
+frontrange provenance inspect models/qwen3 --json
+frontrange provenance verify models/qwen3 --json
+HF_HUB_OFFLINE=1 frontrange bench run --model hf:models/qwen3 \
+  --tasks quick --device cpu --batch-size 1 --limit 2 --output results/qwen3
+```
+
+Use `--revision` for a Hub branch, tag or commit and `--offline` to require
+cached files. The input record captures the requested revision and resolved
+commit. Pass `--model ./path/to/model` without a revision for a local directory
+or a Hub cache snapshot. A local source ID covers all copied files, including
+selected documentation. Changing a copied README changes this ID.
+The input record counts files checked against Hub cache blob digests.
+These checks detect cache corruption and do not authenticate the upstream commit.
+
+Import supports native Llama, GPT-2 and Qwen3 causal LMs with locally loadable
+tokenizers, including versioned tokenizer files and named chat templates.
+Supply either `model.safetensors` or an indexed set of shards. Import rejects
+directories containing both layouts.
+Merge any PEFT adapter into the base model before importing. Local adapter
+files or a Hub `adapter_config.json` cause import to stop.
+It checks file hashes, shard membership, tensor names and shapes against a
+model constructed on PyTorch's meta device. It also checks that tokenizer IDs
+fit the input embedding table and loads the generation configuration if present.
+These structural checks do not run inference or custom model code.
+
+Use existing Front Range bundles directly to preserve their lineage and
+scoring conventions. Import refuses to replace existing evidence. For a
+local bundle, `bench` verifies integrity and record completeness before
+loading the model and reporting its artifact ID. Keep benchmark output outside
+the local model directory. Existing directory names containing `@` are treated
+as literal paths.
+
+The evidence covers the imported files. Upstream training data remains
+unknown. The bundle has no optimizer or sampler state for `train --resume`.
 
 ## Community
 
