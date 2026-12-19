@@ -179,11 +179,51 @@ def load_scorer(spec: str, *, device: str = "cpu", batch_size: int = 32, hash_we
     return Scorer(model, tokenizer, max_length=config.model.context_length, prefix_token=eos if eos is not None else 2, device=device, identity=identity, batch_size=batch_size)
 
 
+def _local_bundle_identity(root: Path) -> dict[str, str]:
+    """Bind benchmark results only to a complete, verified local artifact."""
+    from ..provenance import COMPAT_MANIFEST_NAME, MANIFEST_NAME, load_bundle_manifest, verify_bundle
+
+    sidecar = root / COMPAT_MANIFEST_NAME
+    if (root / MANIFEST_NAME).is_file():
+        check = verify_bundle(root)
+        if not check.ok or check.completeness["status"] != "complete":
+            raise ValueError(f"invalid model bundle: {check.integrity}, {check.completeness}")
+        manifest = load_bundle_manifest(root)
+        if manifest.get("artifact_id") != check.artifact_id:
+            raise ValueError("model bundle changed during verification")
+        kind = {
+            "hf-import": "hf-import",
+            "hf-export": "trashpanda-export",
+            "federated-hf-export": "trashpanda-export",
+        }.get(manifest.get("artifact_type"), "huggingface")
+        return {"kind": kind, "provenance": check.artifact_id}
+    if (root / "provenance/records").exists():
+        raise ValueError("missing model bundle manifest")
+    if sidecar.is_file():
+        # Legacy exports used EOS as prefix but have no verifiable artifact ID.
+        metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+        if metadata.get("manifest") or metadata.get("artifact_id"):
+            raise ValueError("missing model bundle manifest")
+        return {"kind": "trashpanda-export"}
+    return {}
+
+
+def resolve_hf_target(target: str) -> tuple[str, str | None]:
+    """Prefer literal local paths, including directories containing '@'."""
+    if Path(target).is_dir():
+        return target, None
+    name, separator, revision = target.partition("@")
+    if separator and Path(name).is_dir():
+        raise ValueError(f"local model directory does not exist: {target}")
+    return name, revision or None
+
+
 def _load_hf(target: str, *, device: str, batch_size: int) -> Scorer:
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    name, _, revision = target.partition("@")
-    revision = revision or None
+    name, revision = resolve_hf_target(target)
+    local = Path(name).is_dir()
+    bundle = _local_bundle_identity(Path(name)) if local else {}
     tokenizer = AutoTokenizer.from_pretrained(name, revision=revision)
     model = AutoModelForCausalLM.from_pretrained(name, revision=revision).float()
     config = model.config
@@ -192,7 +232,6 @@ def _load_hf(target: str, *, device: str, batch_size: int) -> Scorer:
     prefix = tokenizer.bos_token_id if tokenizer.bos_token_id is not None else tokenizer.eos_token_id
     resolved = revision
     commit = getattr(config, "_commit_hash", None)
-    local = Path(name).is_dir()
     identity = {
         "kind": "huggingface",
         "name": name,
@@ -200,15 +239,10 @@ def _load_hf(target: str, *, device: str, batch_size: int) -> Scorer:
         "parameters": sum(p.numel() for p in model.parameters()),
         "context_length": max_length,
     }
-    if local and (Path(name) / "trashpanda-provenance.json").is_file():
-        # trashpanda trains with one EOS between documents and no BOS, so a
-        # document starts after EOS; score exports the way the model was trained.
+    identity.update(bundle)
+    if identity["kind"] == "trashpanda-export":
+        # Front Range training uses EOS between documents and no BOS.
         prefix = tokenizer.eos_token_id if tokenizer.eos_token_id is not None else prefix
-        identity["kind"] = "trashpanda-export"
-        try:
-            identity["provenance"] = json.loads((Path(name) / "trashpanda-provenance.json").read_text())["identity"]
-        except Exception:
-            pass
     return Scorer(model, tokenizer, max_length=max_length, prefix_token=prefix if prefix is not None else 0, device=device, identity=identity, batch_size=batch_size)
 
 
