@@ -19,7 +19,7 @@
 
 import type {Config} from '@docusaurus/types';
 import type {Options, ThemeConfig} from '@docusaurus/preset-classic';
-import {asfLinks, brand, deployment, legalNotice, lists, organization} from './site';
+import {asfLinks, brand, calendar, deployment, legalNotice, lists, organization} from './site';
 import repoLinks from './repoLinks';
 
 const {url, baseUrl, repository} = deployment;
@@ -73,6 +73,7 @@ export default {
           {label: 'Documentation', to: '/docs/'},
           {label: 'Contributing', href: `${repository}/blob/main/CONTRIBUTING.md`},
           {label: `Mailing list (${lists.dev})`, href: lists.devArchive},
+          {label: 'Community sync calendar', href: calendar},
           {label: 'Issues', href: `${repository}/issues`},
           {label: 'Source code', href: repository},
         ]},

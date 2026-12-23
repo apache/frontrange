@@ -38,6 +38,11 @@ export const lists = {
   devArchive: 'https://lists.apache.org/list.html?dev@frontrange.apache.org',
 };
 
+// Public Google Calendar with the community sync. The link offers to add the
+// calendar to the visitor's own; `u/0` is their default Google account.
+export const calendar =
+  'https://calendar.google.com/calendar/u/0?cid=MmQ4OTgyYjczMDUyMWJjMjNmYWNhMTA3N2RiNGJiY2E0N2VhZTYxZmFiZmM4NTAyNDg3NTZlNzk2NDM1OTNhZEBncm91cC5jYWxlbmRhci5nb29nbGUuY29t';
+
 // Links every ASF project site must carry (checked by whimsy.apache.org/site).
 export const asfLinks = [
   {label: 'The Apache Software Foundation', href: 'https://www.apache.org/'},

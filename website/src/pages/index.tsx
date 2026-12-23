@@ -21,6 +21,7 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import {useBrand} from '../brand';
+import {calendar} from '../../site';
 import styles from './index.module.css';
 
 const questions = [
@@ -129,6 +130,21 @@ export default function Home() {
             <div className={styles.actions}>
               <Link to="/docs/vision">Vision and boundaries <span aria-hidden="true">→</span></Link>
               <Link to="/docs/testing">Testing and CI <span aria-hidden="true">→</span></Link>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.scope} aria-labelledby="community">
+          <div>
+            <p className={styles.label}>Community</p>
+            <h2 id="community">Community sync</h2>
+          </div>
+          <div>
+            <p>
+              {brand.name} holds a regular community sync. To take part, subscribe to the Google Calendar for the upcoming dates.
+            </p>
+            <div className={styles.actions}>
+              <Link className="button button--primary" href={calendar}>Subscribe</Link>
             </div>
           </div>
         </section>
