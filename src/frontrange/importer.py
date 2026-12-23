@@ -36,6 +36,7 @@ from .provenance import (
 _INDEX = "model.safetensors.index.json"
 _FILE_PATTERNS = (
     # Keep version selection in Transformers, including on a different host.
+    "config.[0-9]*.json", "config.[vV][0-9]*.json",
     "tokenizer.[0-9]*.json", "tokenizer.[vV][0-9]*.json",
     "additional_chat_templates/*.jinja", "chat_templates/*.jinja",
 )
@@ -159,6 +160,15 @@ def _model_structure(stage: Path) -> tuple[str, dict[str, tuple[int, ...]], list
     from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, GenerationConfig
 
     raw = _object(stage / "config.json")
+    if "configuration_files" in raw:
+        from transformers.configuration_utils import get_configuration_file
+
+        # Check the declarations in the same file AutoConfig will load.
+        try:
+            selected = get_configuration_file(raw["configuration_files"])
+            raw = _object(stage / selected)
+        except (AttributeError, OSError, TypeError, ValueError) as exc:
+            raise ModelImportError(f"invalid model configuration: {exc}") from exc
     if raw.get("model_type") not in MODEL_ARCHITECTURES:
         raise ModelImportError(f"unsupported model type, choose from {MODEL_ARCHITECTURES}")
     declared = raw.get("architectures")

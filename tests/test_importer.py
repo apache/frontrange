@@ -47,6 +47,15 @@ def source(tmp_path):
     return src
 
 
+def add_versioned_config(source, **overrides):
+    config = source / "config.json"
+    fields = json.loads(config.read_text())
+    versioned = source / "config.4.0.0.json"
+    versioned.write_text(json.dumps({**fields, **overrides}))
+    config.write_text(json.dumps({**fields, "configuration_files": [versioned.name]}))
+    return versioned
+
+
 def records(root):
     files = (root / "provenance/records").glob("*.json")
     return {r["type"]: r for r in (json.loads(path.read_text()) for path in files)}
@@ -210,18 +219,24 @@ def test_mixed_adapter_directory_is_rejected(source, tmp_path, filename):
 
 def test_hub_revision_and_lineage(source, tmp_path, monkeypatch):
     import huggingface_hub
+    from huggingface_hub.utils import filter_repo_objects
 
-    snapshot = source.rename(tmp_path / ("a" * 40))
+    versioned = add_versioned_config(source, rms_norm_eps=0.1)
+    snapshot = tmp_path / ("a" * 40)
 
     def download(repo_id, *, revision, local_files_only, allow_patterns):
         assert (repo_id, revision, local_files_only) == ("org/model", "v1", True)
         assert {"provenance-manifest.json", "trashpanda-provenance.json", "adapter_config.json"} <= set(allow_patterns)
         assert any(fnmatchcase("tokenizer.4.0.0.json", pattern) for pattern in allow_patterns)
+        snapshot.mkdir()
+        for path in filter_repo_objects(source.iterdir(), allow_patterns=allow_patterns, key=lambda p: p.name):
+            shutil.copyfile(path, snapshot / path.name)
         return str(snapshot)
 
     monkeypatch.setattr(huggingface_hub, "snapshot_download", download)
     out = tmp_path / "out"
     assert main(["import", "--model", "org/model", "--revision", "v1", "--offline", "--output", str(out)]) == 0
+    assert (out / versioned.name).read_bytes() == versioned.read_bytes()
     record = records(out)["input"]
     assert record["source_id"] == "hf:org/model"
     assert record["requested_revision"] == "v1"
@@ -300,6 +315,34 @@ def test_versioned_tokenizer_survives_move(source, tmp_path):
     shutil.rmtree(source)
     moved = bundle.path.rename(tmp_path / "moved")
     assert AutoTokenizer.from_pretrained(moved, local_files_only=True).encode("w1 w2") == expected
+
+
+def test_versioned_config_survives_move(source, tmp_path):
+    import torch
+
+    versioned = add_versioned_config(source, rms_norm_eps=0.1)
+
+    def predict(scorer):
+        assert scorer.model.config.rms_norm_eps == 0.1
+        ids = scorer.tokenizer("w1 w2 w3", return_tensors="pt").input_ids
+        with torch.inference_mode():
+            return ids, scorer.model(ids).logits
+
+    expected = predict(load_scorer(f"hf:{source}"))
+    bundle = import_model(str(source), tmp_path / "out", offline=True)
+    shutil.rmtree(source)
+    moved = bundle.path.rename(tmp_path / "moved")
+    scorer = load_scorer(f"hf:{moved}")
+    assert scorer.identity["provenance"] == bundle.artifact_id
+    torch.testing.assert_close(predict(scorer), expected, atol=1e-6, rtol=1e-5)
+    (moved / versioned.name).write_text("{}")
+    assert not verify_bundle(moved).ok
+
+
+def test_versioned_config_architecture_is_checked(source, tmp_path):
+    add_versioned_config(source, architectures=["GPT2LMHeadModel"])
+    with pytest.raises(ValueError, match="architecture conflicts"):
+        import_model(str(source), tmp_path / "out")
 
 
 def test_local_cache_snapshot(tmp_path):

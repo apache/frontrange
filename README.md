@@ -139,7 +139,9 @@ The input record counts files checked against Hub cache blob digests.
 These checks detect cache corruption and do not authenticate the upstream commit.
 
 Import supports native Llama, GPT-2 and Qwen3 causal LMs with locally loadable
-tokenizers, including versioned tokenizer files and named chat templates.
+tokenizers and named chat templates. It preserves versioned model configurations
+(such as `config.4.0.0.json` listed in `config.json` under `configuration_files`)
+and versioned tokenizer files so Transformers can select them offline.
 Supply either `model.safetensors` or an indexed set of shards. Import rejects
 directories containing both layouts.
 Merge any PEFT adapter into the base model before importing. Local adapter
