@@ -23,8 +23,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
-def atomic_file(path, write):
-    """Publish a complete file with an atomic replace in its destination directory."""
+def atomic_file(path, write, *, replace=True):
+    """Publish a complete file atomically, optionally requiring a new destination."""
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
@@ -35,7 +35,10 @@ def atomic_file(path, write):
             write(handle)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, destination)
+        if replace:
+            os.replace(temporary, destination)
+        else:
+            os.link(temporary, destination)
         try:
             directory = os.open(destination.parent, os.O_DIRECTORY)
             try:

@@ -15,6 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -26,14 +27,46 @@ from frontrange.checkpoint import list_checkpoints
 from frontrange.config import model_recipe
 from frontrange.data import SequenceReader
 from frontrange.export import export_checkpoint
-from frontrange.provenance import inspect_bundle, verify_bundle
+from frontrange.provenance import inspect_bundle, validate_record, verify_bundle
 from frontrange.tokenizer import TinyWordLevelTokenizer
 from frontrange.train import train
 
+from .conftest import run_cli
 from .helpers import make_prepared_fixture
 
 
 pytestmark = pytest.mark.acceptance
+
+
+def test_cli_evaluation_writes_provenance_without_changing_metrics(tmp_path: Path):
+    train_data = make_prepared_fixture(tmp_path / "training")
+    eval_data = make_prepared_fixture(tmp_path / "evaluation", offset=7)
+    run_dir = tmp_path / "run"
+    run_cli("train", "--recipe", "tiny", "--data", train_data, "--output", run_dir, "--max-steps", "1")
+    checkpoint = run_dir / "checkpoint-00000001.pt"
+    command = (
+        "evaluate", "--checkpoint", checkpoint, "--data", eval_data,
+        "--batch-size", "2", "--max-batches", "1", "--device", "cpu",
+    )
+
+    original = run_cli(*command)
+    output = tmp_path / "results" / "evaluation.json"
+    recorded = run_cli(*command, "--provenance-output", output)
+
+    assert recorded.stdout == original.stdout
+    metrics = json.loads(original.stdout)
+    assert set(metrics) == {"loss", "perplexity", "perplexity_overflow", "tokens", "batches"}
+    assert metrics["tokens"] == 62
+    assert metrics["batches"] == 1
+
+    record = validate_record(json.loads(output.read_text(encoding="utf-8")), expected_type="evaluation")
+    assert record["model_identity"] == hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+    manifest = json.loads((eval_data / "manifest.json").read_text(encoding="utf-8"))
+    assert record["input_identity"] == manifest["identity"]
+    assert record["split"] == "validation"
+    assert record["settings"] == {"batch_size": 2, "max_batches": 1, "device": "cpu"}
+    assert record["counts"] == {"tokens": metrics["tokens"], "batches": metrics["batches"]}
+    assert record["metrics"] == {key: metrics[key] for key in ("loss", "perplexity", "perplexity_overflow")}
 
 
 def test_real_training_export_contains_reconciled_lineage_and_detects_each_corruption(tmp_path: Path):

@@ -29,6 +29,18 @@ perplexity. The CLI accepts batch size and an optional maximum number of batches
 Sampling supports a seed, temperature, top-k, and generation length with an
 isolated Torch generator.
 
+To write a standalone evaluation provenance record while printing the usual
+metrics JSON to standard output, supply a new file path:
+
+```bash
+frontrange evaluate --checkpoint run/checkpoint-00000006.pt --data prepared \
+  --batch-size 2 --max-batches 1 --provenance-output evaluation.json
+```
+
+The record includes the checkpoint's SHA-256 digest, the prepared manifest's
+identity (or a digest of its canonical JSON when it has no identity), the actual
+split read, the evaluation settings, and the observed counts and metrics.
+
 These checks are useful diagnostics, not tests of legal compliance, absence of
 memorization, factual reliability, privacy, or readiness for an enterprise task.
 Always supply a real validation split: the current CLI falls back to training data

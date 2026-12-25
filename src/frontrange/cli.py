@@ -20,16 +20,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any
 
 from dataclasses import replace
 
+from ._io import atomic_file
 from .config import MODEL_ARCHITECTURES, RECIPE_NAMES, load_config, model_recipe, resolve_training_config
 from .data import SequenceReader
 from .prepare import prepare_splits
-from .provenance import inspect_bundle, load_policy, verify_bundle
+from .provenance import canonical_bytes, inspect_bundle, load_policy, sha256_file, verify_bundle
+from .provenance.core import sha256_bytes
 from .tokenizer import TinyWordLevelTokenizer, load_tokenizer
 
 
@@ -81,6 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--batch-size", type=int, default=1)
     evaluate.add_argument("--max-batches", type=int)
     evaluate.add_argument("--device", default="cpu")
+    evaluate.add_argument("--provenance-output", type=Path, help="write an evaluation provenance record to a new JSON file")
 
     sample = commands.add_parser("sample", help="sample from a checkpoint")
     sample.add_argument("--checkpoint", type=Path, required=True)
@@ -503,10 +507,32 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "evaluate":
-        _config, model, _tokenizer = _checkpoint_model(args.checkpoint)
-        from .evaluate import evaluate as run_evaluation
+        from .evaluate import evaluate as run_evaluation, evaluation_record
 
-        result = run_evaluation(model, _reader(args.data, args.split), batch_size=args.batch_size, max_batches=args.max_batches, device=args.device)
+        checkpoint_stat = args.checkpoint.stat() if args.provenance_output is not None else None
+        _config, model, _tokenizer = _checkpoint_model(args.checkpoint)
+        dataset = _reader(args.data, args.split)
+        settings = {"batch_size": args.batch_size, "max_batches": args.max_batches, "device": args.device}
+        result = run_evaluation(model, dataset, **settings)
+
+        if checkpoint_stat is not None:
+            checkpoint_digest = sha256_file(args.checkpoint)
+            current_stat = args.checkpoint.stat()
+            if (
+                not os.path.samestat(checkpoint_stat, current_stat)
+                or checkpoint_stat.st_mtime_ns != current_stat.st_mtime_ns
+                or checkpoint_stat.st_ctime_ns != current_stat.st_ctime_ns
+            ):
+                raise ValueError("checkpoint changed during evaluation")
+            record = evaluation_record(
+                result,
+                split=dataset.split,
+                settings=settings,
+                input_identity=dataset.manifest.get("identity") or sha256_bytes(canonical_bytes(dataset.manifest)),
+                model_identity=checkpoint_digest,
+            )
+            payload = canonical_bytes(record) + b"\n"
+            atomic_file(args.provenance_output, lambda handle: handle.write(payload), replace=False)
         print(json.dumps(result.__dict__, sort_keys=True))
         return 0
 
