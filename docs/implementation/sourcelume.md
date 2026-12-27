@@ -42,6 +42,13 @@ new mapping decision.
 | preparation/run/counts | No stable equivalent in reviewed 0.0.1 dataset record | Preserved locally; unsupported for direct native mapping |
 | claims/signatures/policy | No local authorization equivalent | Never flattened to approval or dropped silently |
 
+The exchange record IRI is `urn:frontrange:<sha256>`. The digest is the record
+identity of the first input record as passed to `to_sourcelume()`; for
+`preview_public()` that is the projected record, so it can differ from the local
+record `id`. Earlier adapter output used the `urn:trashpanda:` prefix with the
+same digest rule. The adapter output is not yet schema-valid against Sourcelume
+0.0.1 under either prefix; do not publish it.
+
 The exchange adapter creates a versioned local exchange file and reports
 `lossy_fields` and `unsupported_fields`. Publication needs an adopter endpoint,
 credentials, and an explicit command; no core workflow makes network requests.

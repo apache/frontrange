@@ -57,7 +57,7 @@ def to_sourcelume(records: Iterable[Mapping[str, Any]]) -> MappingResult:
     payload: dict[str, Any] = {
         "@context": SOURCELUME_CONTEXT,
         "@type": "ProvenanceRecord",
-        "@id": f"urn:trashpanda:{record_identity(first)}",
+        "@id": f"urn:frontrange:{record_identity(first)}",
         "creator": creator,
         "origin": first.get("source_id", "unknown"),
         "added": first.get("acquired_at"),
