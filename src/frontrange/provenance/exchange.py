@@ -23,6 +23,7 @@ embedded in it, and values Front Range does not know are never guessed.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -64,7 +65,7 @@ def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, A
     passed through unchecked.  Required fields without a value are left out and
     listed in ``missing_fields``; such a record does not validate.
     """
-    supplied = dict(metadata or {})
+    supplied = deepcopy(dict(metadata or {}))
     unknown = sorted(set(supplied) - set(_REQUIRED) - set(_OPTIONAL))
     if unknown:
         raise ValueError(f"unknown Sourcelume metadata: {', '.join(unknown)}")

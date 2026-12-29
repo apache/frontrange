@@ -89,6 +89,18 @@ def test_record_id_follows_the_content_but_not_the_authoring_time():
     assert first["id"] == later["id"] != fixed["id"]
 
 
+def test_metadata_mutation_does_not_change_the_exported_record():
+    metadata = {**METADATA, "creator": [{"type": "schema:Organization", "name": "Before"}]}
+    result = to_sourcelume([dataset()], metadata)
+    before = json.dumps(result.payload, sort_keys=True)
+    record_id = result.payload["id"]
+
+    metadata["creator"][0]["name"] = "After"
+
+    assert json.dumps(result.payload, sort_keys=True) == before
+    assert result.payload["id"] == record_id
+
+
 def test_unknown_metadata_key_is_rejected():
     with pytest.raises(ValueError, match="licence"):
         to_sourcelume([dataset()], {"licence": "typo"})
