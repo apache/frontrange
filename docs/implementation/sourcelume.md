@@ -33,21 +33,31 @@ The exact upstream version is therefore pinned to `0.0.1` in
 `frontrange.provenance.exchange`; moving to another upstream version requires a
 new mapping decision.
 
-| Local record | Sourcelume 0.0.1 mapping | Treatment |
-| --- | --- | --- |
-| `input.source_id` | `origin` / `@id` | Preserved under local extension; foreign ID never replaces local digest |
-| `input.content_sha256` | `distribution[].sha256` | Direct mapping |
-| `input.source_revision`, `selection` | No single equivalent | Preserved in `trashpanda.records`; reported lossy |
-| `input.terms` | licensing fields | Preserved locally unless adopter supplies a reviewed SPDX/license mapping |
-| preparation/run/counts | No stable equivalent in reviewed 0.0.1 dataset record | Preserved locally; unsupported for direct native mapping |
-| claims/signatures/policy | No local authorization equivalent | Never flattened to approval or dropped silently |
+`to_sourcelume(records, metadata)` builds one dataset `ProvenanceRecord` from
+exactly one input dataset record. Input records of imported models are not
+datasets and are ignored.
 
-The exchange record IRI is `urn:frontrange:<sha256>`. The digest is the record
-identity of the first input record as passed to `to_sourcelume()`; for
-`preview_public()` that is the projected record, so it can differ from the local
-record `id`. Earlier adapter output used the `urn:trashpanda:` prefix with the
-same digest rule. The adapter output is not yet schema-valid against Sourcelume
-0.0.1 under either prefix; do not publish it.
+| Sourcelume field | Source |
+| --- | --- |
+| `identifier` | `input.source_id`, unless it is a `local:` placeholder |
+| `origin` | `input.source`, unless it is the `local-file` placeholder |
+| `added` | `input.acquired_at` |
+| `created` | time of the export |
+| `distribution` | `contentUrl` from the metadata with `input.content_sha256` |
+| `name`, `license`, `creator`, `contentCreated`, `custodyChain`, and optional fields | metadata only |
+
+Metadata uses the Sourcelume field names and overrides the values taken from the
+record. Unknown keys are rejected. Required fields without a value are omitted
+and listed in `missing_fields`; such a draft does not validate, so do not
+publish it. Values are not checked for format.
+
+Local records are not embedded. `source_revision`, `selection` and `terms` are
+reported as lossy, as is `content_sha256` when no `contentUrl` is given.
+Preparation, run, policy and signature evidence has no place in a dataset
+record. A record for a trained model is not implemented yet.
+
+The Sourcelume record IRI is `urn:frontrange:<sha256>` over the record content
+without `id` and `created`, so corrected claims get a new IRI.
 
 The exchange adapter creates a versioned local exchange file and reports
 `lossy_fields` and `unsupported_fields`. Publication needs an adopter endpoint,

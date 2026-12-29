@@ -18,12 +18,13 @@
 """Optional, explicitly invoked exchange/publication adapters.
 
 The local Front Range contract remains authoritative.  The adapter targets the
-versioned Apache Sourcelume 0.0.1 dataset record shape where fields map cleanly
-and preserves all other local evidence under an extension object.
+versioned Apache Sourcelume 0.0.1 dataset record.  Local records are not
+embedded in it, and values Front Range does not know are never guessed.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -36,51 +37,79 @@ from .core import SCHEMA_VERSION, canonical_bytes, make_record, record_identity
 SOURCELUME_VERSION = "0.0.1"
 SOURCELUME_CONTEXT = "https://sourcelume.apache.org/context/0.0.1/sourcelume.jsonld"
 
+_REQUIRED = ("identifier", "name", "license", "creator", "created", "added", "contentCreated", "origin", "custodyChain")
+_OPTIONAL = ("version", "licenseScope", "licenseNote", "licenseCategory", "licenseHistory", "contentCreatedEnd", "contentUrl")
+
 
 @dataclass(frozen=True)
 class MappingResult:
     payload: dict[str, Any]
     lossy_fields: tuple[str, ...]
     unsupported_fields: tuple[str, ...]
+    missing_fields: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        return {"payload": self.payload, "lossy_fields": list(self.lossy_fields), "unsupported_fields": list(self.unsupported_fields)}
+        return {"payload": self.payload, "lossy_fields": list(self.lossy_fields), "unsupported_fields": list(self.unsupported_fields), "missing_fields": list(self.missing_fields)}
 
 
-def to_sourcelume(records: Iterable[Mapping[str, Any]]) -> MappingResult:
-    values = list(records)
-    inputs = [record for record in values if record.get("type") == "input"]
-    if not inputs:
+def _is_model(record: Mapping[str, Any]) -> bool:
+    return record.get("source_type") == "pretrained_model"
+
+
+def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, Any] | None = None) -> MappingResult:
+    """Describe the one input dataset in ``records`` as a Sourcelume ``ProvenanceRecord``.
+
+    ``metadata`` supplies Sourcelume fields that the local evidence cannot, plus
+    ``contentUrl``, the address the dataset file can be fetched from.  Values are
+    passed through unchecked.  Required fields without a value are left out and
+    listed in ``missing_fields``; such a record does not validate.
+    """
+    supplied = dict(metadata or {})
+    unknown = sorted(set(supplied) - set(_REQUIRED) - set(_OPTIONAL))
+    if unknown:
+        raise ValueError(f"unknown Sourcelume metadata: {', '.join(unknown)}")
+    datasets = [r for r in records if r.get("type") == "input" and not _is_model(r)]
+    if not datasets:
         raise ValueError("Sourcelume dataset mapping requires at least one input record")
-    first = inputs[0]
-    creator = [{"@type": "schema:Organization", "name": str(first.get("issuer", "unknown producer")), "role": "curator"}]
-    payload: dict[str, Any] = {
-        "@context": SOURCELUME_CONTEXT,
-        "@type": "ProvenanceRecord",
-        "@id": f"urn:frontrange:{record_identity(first)}",
-        "creator": creator,
-        "origin": first.get("source_id", "unknown"),
-        "added": first.get("acquired_at"),
-        "distribution": [{"@type": "schema:DataDownload", "contentUrl": "withheld", "sha256": first.get("content_sha256")}],
-        "trashpanda": {
-            "mapping_version": SOURCELUME_VERSION,
-            "local_record_ids": [record.get("id") for record in values if record.get("id")],
-            "records": values,
-        },
+    if len(datasets) > 1:
+        raise ValueError(f"Sourcelume dataset mapping needs exactly one input dataset record, got {len(datasets)}")
+    record = datasets[0]
+    source = record.get("source")
+    source_id = record.get("source_id")
+    values = {
+        # "local:<content hash>" is what prepare_splits assigns without a descriptor.
+        "identifier": None if str(source_id).startswith("local:") else source_id,
+        # "local-file" is the placeholder of prepare_splits, not an origin.
+        "origin": None if source == "local-file" else source,
+        "added": record.get("acquired_at"),
+        "created": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        **supplied,
     }
-    lossy = ("source_revision", "selection", "rights", "private_evidence")
+    content_url = values.pop("contentUrl", None)
+    payload: dict[str, Any] = {"@context": SOURCELUME_CONTEXT, "type": "ProvenanceRecord"}
+    payload.update({key: value for key, value in values.items() if value not in (None, "", [])})
+    lossy = ["source_revision", "selection", "terms", "rights", "evidence_state", "private_evidence"]
+    if content_url and record.get("content_sha256"):
+        payload["distribution"] = [{"contentUrl": content_url, "sha256": record["content_sha256"]}]
+    else:
+        lossy.append("content_sha256")
+        if content_url:
+            lossy.append("contentUrl")
+    # Corrected claims get a new IRI; re-exporting the same claims keeps it.
+    payload["id"] = f"urn:frontrange:{record_identity({k: v for k, v in payload.items() if k != 'created'})}"
     unsupported = ("run", "execution_segment", "policy_decision", "signature_trust")
-    return MappingResult(payload=payload, lossy_fields=lossy, unsupported_fields=unsupported)
+    missing = tuple(key for key in _REQUIRED if key not in payload)
+    return MappingResult(payload, tuple(lossy), unsupported, missing)
 
 
-def preview_public(records: Iterable[Mapping[str, Any]], allowlist: Iterable[str]) -> MappingResult:
+def preview_public(records: Iterable[Mapping[str, Any]], allowlist: Iterable[str], metadata: Mapping[str, Any] | None = None) -> MappingResult:
     allowed = set(allowlist)
-    projected = [{key: value for key, value in record.items() if key in allowed} for record in records]
-    return to_sourcelume(projected)
+    projected = [{key: value for key, value in record.items() if key in allowed} for record in records if not _is_model(record)]
+    return to_sourcelume(projected, metadata)
 
 
-def write_exchange(records: Iterable[Mapping[str, Any]], output: str | Path) -> MappingResult:
-    result = to_sourcelume(records)
+def write_exchange(records: Iterable[Mapping[str, Any]], output: str | Path, metadata: Mapping[str, Any] | None = None) -> MappingResult:
+    result = to_sourcelume(records, metadata)
     Path(output).write_text(json.dumps(result.payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     return result
 
@@ -116,7 +145,7 @@ def publish(
 def exchange_record(result: MappingResult) -> dict[str, Any]:
     return make_record(
         "exchange",
-        {"mapping": "sourcelume", "version": SOURCELUME_VERSION, "lossy_fields": list(result.lossy_fields), "unsupported_fields": list(result.unsupported_fields)},
+        {"mapping": "sourcelume", "version": SOURCELUME_VERSION, "lossy_fields": list(result.lossy_fields), "unsupported_fields": list(result.unsupported_fields), "missing_fields": list(result.missing_fields)},
     )
 
 

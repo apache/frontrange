@@ -26,7 +26,6 @@ from frontrange.provenance import (
     inspect_bundle,
     make_record,
     parse_json,
-    record_identity,
     verify_bundle,
 )
 from frontrange.provenance.exchange import to_sourcelume
@@ -101,14 +100,8 @@ def test_policy_and_sourcelume_mapping_are_explicit(tmp_path):
     strict = example_policy(strict=True)
     assert evaluate_policy([source, preparation, run], strict)["decision"] == "deny"
     mapped = to_sourcelume([source, preparation, run])
-    assert mapped.payload["@type"] == "ProvenanceRecord"
+    assert mapped.payload["type"] == "ProvenanceRecord"
     assert "run" in mapped.unsupported_fields
-
-
-def test_sourcelume_exchange_iri_uses_frontrange_namespace():
-    source, preparation, run = _records()
-    mapped = to_sourcelume([source, preparation, run])
-    assert mapped.payload["@id"] == f"urn:frontrange:{record_identity(source)}"
 
 
 def test_cli_inspect_and_verify_are_runtime_independent(tmp_path, capsys):
