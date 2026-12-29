@@ -85,7 +85,7 @@ def import_model(model: str, output_dir: Path, *, revision: str | None = None, o
     with TemporaryDirectory(dir=output.parent, prefix=".import-") as temp:
         stage = Path(temp).resolve()
 
-        shards, hashes, checked = _copy_snapshot(root, stage)
+        shards, hashes, checked_blob_count = _copy_snapshot(root, stage)
         configs = _load_model_configs(stage)
         meta_model = _build_meta_model(stage, configs)
         _validate_generation_config(stage)
@@ -94,7 +94,7 @@ def import_model(model: str, output_dir: Path, *, revision: str | None = None, o
 
         architecture = type(meta_model).__name__
         source_id, manifest = _write_provenance(
-            stage, hashes, checked, model=model, revision=revision, commit=commit, architecture=architecture,
+            stage, hashes, checked_blob_count, model=model, revision=revision, commit=commit, architecture=architecture,
         )
         if os.path.lexists(output):
             raise FileExistsError(f"output already exists: {output}")
@@ -201,15 +201,15 @@ def _copy_snapshot(root: Path, stage: Path) -> tuple[dict[str, set[str]], dict[s
     if (root / _INDEX).exists():
         names.append(_INDEX)
     hashes = {}
-    checked = 0
+    checked_blob_count = 0
     for name in [*names, *shards]:
         path = _source_file(root, name)
         cache_digest = None if path.is_relative_to(root) else path.name
         hashes[name] = _copy_file(path, stage / name, cache_digest)
-        checked += cache_digest is not None
+        checked_blob_count += cache_digest is not None
     if _weight_layout(stage) != shards:
         raise ModelImportError("weight layout changed during import")
-    return shards, hashes, checked
+    return shards, hashes, checked_blob_count
 
 
 def _load_model_configs(stage: Path) -> dict[str, dict]:
@@ -351,7 +351,7 @@ def _validate_weights(stage: Path, shards: dict[str, set[str]], model: PreTraine
 
 
 def _write_provenance(
-    stage: Path, hashes: dict[str, str], checked: int, *,
+    stage: Path, hashes: dict[str, str], checked_blob_count: int, *,
     model: str, revision: str | None, commit: str | None, architecture: str,
 ) -> tuple[str, dict]:
     digest = record_identity(hashes)
@@ -361,7 +361,7 @@ def _write_provenance(
         "source": "huggingface" if commit else "local",
         "requested_revision": (revision or "main") if commit else None,
         "resolved_revision": commit, "content_sha256": digest,
-        "cache_digests_checked": checked,
+        "cache_digests_checked": checked_blob_count,
         "upstream_training_data": "unknown", "evidence_state": "observed",
     })
     artifact = make_record("artifact", {
