@@ -19,16 +19,16 @@
 
 # Sourcelume interoperability decision
 
-Reviewed 2026-11-02 against the Apache Sourcelume specification repository and
-its versioned 0.0.1 record documentation:
+Reviewed 2026-12-29 against the Apache Sourcelume specification repository at
+`origin/main` 23d93d7 and its versioned 0.0.1 record documentation:
 
 - [specification repository](https://apache.googlesource.com/sourcelume-spec/)
-- [0.0.1 record fields](https://apache.googlesource.com/sourcelume-spec/+/refs/heads/common-spec-to-main/spec/0.0.1/index.md)
+- [0.0.1 record fields](https://apache.googlesource.com/sourcelume-spec/+/refs/heads/main/spec/0.0.1/index.md)
 - [sample end-to-end project](https://apache.googlesource.com/sourcelume-sample/)
 
-The published shape is a graph-oriented JSON-LD dataset `ProvenanceRecord` with
-creator/origin/addition/distribution and licensing-oriented fields. It is not a
-complete model-run, authorization, or signature-trust contract for Front Range.
+The published shapes are a graph-oriented JSON-LD dataset `ProvenanceRecord`
+and a model `TrainingProvenanceRecord`. They are not a complete model-run,
+authorization, or signature-trust contract for Front Range.
 The exact upstream version is therefore pinned to `0.0.1` in
 `frontrange.provenance.exchange`; moving to another upstream version requires a
 new mapping decision.
@@ -42,7 +42,7 @@ datasets and are ignored.
 | `identifier` | `input.source_id`, unless it is a `local:` placeholder |
 | `origin` | `input.source`, unless it is the `local-file` placeholder |
 | `added` | `input.acquired_at` |
-| `created` | time of the export |
+| `created` | metadata, defaulting to the time of the export |
 | `distribution` | `contentUrl` from the metadata with `input.content_sha256` |
 | `name`, `license`, `creator`, `contentCreated`, `custodyChain`, and optional fields | metadata only |
 
@@ -54,11 +54,46 @@ publish it. Values are not checked for format.
 Local records are not embedded. `source_revision`, `selection` and `terms` are
 reported as lossy, as is `content_sha256` when no `contentUrl` is given.
 Preparation, run, policy and signature evidence has no place in a dataset
-record. A record for a trained model is not implemented yet.
+record.
 
-The Sourcelume record IRI is `urn:frontrange:<sha256>` over the record content
+## Training record
+
+`to_sourcelume_training(records, metadata, *, manifest)` builds one
+`TrainingProvenanceRecord` from exactly one local run record and the verified
+manifest of the exported model bundle.
+
+| Sourcelume field | Source |
+| --- | --- |
+| `identifier`, `name`, `version`, `creator`, `disclosure`, `note` | metadata only |
+| `created` | metadata, defaulting to the time of the export |
+| `trainingData[].dataset`, `phase`, `share` | metadata only |
+| `trainingData[].tokens` | `run.actual_target_accounting.source_target_counts` |
+| `distribution` | `contentUrls` metadata with SHA-256 from `manifest.files` |
+
+Each metadata `trainingData` entry correlates a local `source_id` with a
+non-empty public `dataset` IRI. The local key is never emitted, and
+caller-supplied `tokens` are rejected. The source must have a dataset input
+record referenced by the run; imported pretrained models are not datasets. If
+several local inputs share a `source_id`, record order does not matter. Every
+listed source needs an explicit run count; a missing count is rejected rather
+than emitted as zero. Entries are sorted canonically because Sourcelume treats
+them as unordered. Token counts are consumed prediction targets, not
+necessarily unique tokens.
+
+The caller supplies `disclosure` as a claim, not an independently verified fact.
+The `complete` consistency check requires every counted source and rejects a
+mismatch with `committed_targets`. It does not prove that every run input was a
+training dataset: run inputs can include validation data, and an uncounted input
+is not automatically a training dataset. `partial` may omit sources and reports
+them as lossy. `undisclosed` omits `trainingData` and reports the withheld
+counts. Missing required values are listed in `missing_fields`; no identity,
+disclosure, URL, or hash is guessed. Policy, preparation, execution-segment, and signature-trust
+evidence is reported as unsupported rather than silently discarded.
+
+Sourcelume record IRIs use `urn:frontrange:<sha256>` over the record content
 without `id` and `created`, so corrected claims get a new IRI.
 
-The exchange adapter creates a versioned local exchange file and reports
-`lossy_fields` and `unsupported_fields`. Publication needs an adopter endpoint,
+Both mappings report `lossy_fields`, `unsupported_fields`, and
+`missing_fields`; `write_exchange` writes the dataset payload. Schema and SHACL
+validation remain the publication gate. Publication needs an adopter endpoint,
 credentials, and an explicit command; no core workflow makes network requests.

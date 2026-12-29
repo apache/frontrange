@@ -18,8 +18,8 @@
 """Optional, explicitly invoked exchange/publication adapters.
 
 The local Front Range contract remains authoritative.  The adapter targets the
-versioned Apache Sourcelume 0.0.1 dataset record.  Local records are not
-embedded in it, and values Front Range does not know are never guessed.
+versioned Apache Sourcelume 0.0.1 dataset and training records.  Local records
+are not embedded in them, and values Front Range does not know are never guessed.
 """
 from __future__ import annotations
 
@@ -40,6 +40,15 @@ SOURCELUME_CONTEXT = "https://sourcelume.apache.org/context/0.0.1/sourcelume.jso
 
 _REQUIRED = ("identifier", "name", "license", "creator", "created", "added", "contentCreated", "origin", "custodyChain")
 _OPTIONAL = ("version", "licenseScope", "licenseNote", "licenseCategory", "licenseHistory", "contentCreatedEnd", "contentUrl")
+_TRAINING_REQUIRED = ("identifier", "name", "creator", "created", "disclosure")
+_TRAINING_OPTIONAL = ("version", "note", "trainingData", "contentUrls")
+_TRAINING_ENTRY_KEYS = {"source_id", "dataset", "phase", "share"}
+_TRAINING_PUBLIC_ENTRY_KEYS = {"dataset", "phase", "share"}
+_TRAINING_LOSSY = (
+    "local_record_ids", "run_status", "cumulative_counters", "committed_targets",
+    "requested_budget", "software", "config_sha256", "evidence_state",
+)
+_TRAINING_UNSUPPORTED = ("preparation", "execution_segment", "policy_decision", "signature_trust")
 
 
 @dataclass(frozen=True)
@@ -103,6 +112,124 @@ def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, A
     return MappingResult(payload, tuple(lossy), unsupported, missing)
 
 
+def to_sourcelume_training(
+    records: Iterable[Mapping[str, Any]],
+    metadata: Mapping[str, Any],
+    *,
+    manifest: Mapping[str, Any],
+) -> MappingResult:
+    """Describe one model run as a Sourcelume ``TrainingProvenanceRecord``.
+
+    ``metadata`` supplies the model claims.  Each ``trainingData`` entry maps a
+    local ``source_id`` to a public dataset IRI; token counts come only from the
+    run record.  ``contentUrls`` maps verified manifest paths to fetch URLs.
+    Missing required values are reported, never guessed.  The caller supplies
+    ``disclosure``; consistency checks use actual target counts.  Run inputs can
+    also describe validation data, so an uncounted input is not automatically a
+    training dataset.
+    """
+    supplied = deepcopy(dict(metadata))
+    unknown = sorted(set(supplied) - set(_TRAINING_REQUIRED) - set(_TRAINING_OPTIONAL))
+    if unknown:
+        raise ValueError(f"unknown Sourcelume training metadata: {', '.join(unknown)}")
+    disclosure = supplied.get("disclosure")
+    training_data = supplied.pop("trainingData", [])
+    if disclosure == "undisclosed" and training_data:
+        raise ValueError("undisclosed disclosure must omit trainingData")
+    content_urls = supplied.pop("contentUrls", {})
+    local_records = list(records)
+    runs = [record for record in local_records if record.get("type") == "run"]
+    if len(runs) != 1:
+        raise ValueError(f"Sourcelume training mapping needs exactly one run record, got {len(runs)}")
+    run_record = runs[0]
+    accounting = run_record.get("actual_target_accounting", {})
+    if not isinstance(accounting, Mapping):
+        raise ValueError("actual_target_accounting must be an object")
+    has_counts = "source_target_counts" in accounting
+    counts = accounting.get("source_target_counts", {})
+    if not isinstance(counts, Mapping):
+        raise ValueError("source_target_counts must be an object")
+    if training_data and not has_counts:
+        raise ValueError("run record has no source target counts")
+    counts = dict(counts)
+    for source, value in counts.items():
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"invalid target count for {source}: {value!r}")
+    inputs = [record for record in local_records if record.get("type") == "input"]
+    run_input_ids = set(run_record.get("input_records", []))
+    entries = []
+    seen_sources = set()
+    for item in training_data:
+        if "tokens" in item:
+            raise ValueError("trainingData tokens are derived from the run record")
+        unknown_entry = sorted(set(item) - _TRAINING_ENTRY_KEYS)
+        if unknown_entry:
+            raise ValueError(f"unknown trainingData metadata: {', '.join(unknown_entry)}")
+        dataset_iri = item.get("dataset")
+        if not isinstance(dataset_iri, str) or not dataset_iri:
+            raise ValueError("trainingData dataset must be a non-empty IRI string")
+        source_id = item.get("source_id")
+        if source_id in seen_sources:
+            raise ValueError(f"duplicate source_id: {source_id}")
+        seen_sources.add(source_id)
+        candidates = [record for record in inputs if record.get("source_id") == source_id]
+        if not candidates:
+            raise ValueError(f"unknown source_id: {source_id}")
+        dataset_records = [record for record in candidates if not _is_model(record)]
+        if not dataset_records:
+            raise ValueError(f"pretrained model source_id is not a dataset: {source_id}")
+        if not any(record.get("id") in run_input_ids for record in dataset_records):
+            raise ValueError(f"source_id not referenced by run: {source_id}")
+        if source_id not in counts:
+            raise ValueError(f"no target count for source_id: {source_id}")
+        entry = {key: value for key, value in item.items() if key in _TRAINING_PUBLIC_ENTRY_KEYS}
+        entry["tokens"] = counts[source_id]
+        entries.append(entry)
+    entries.sort(key=canonical_bytes)
+    if entries and disclosure == "complete":
+        missing_sources = sorted(set(counts) - seen_sources)
+        if missing_sources:
+            raise ValueError(f"complete disclosure missing counted sources: {', '.join(missing_sources)}")
+        committed = accounting.get("committed_targets")
+        actual = sum(entry["tokens"] for entry in entries)
+        if committed is not None and actual != committed:
+            raise ValueError(f"complete disclosure committed target mismatch: {actual} != {committed}")
+    lossy = list(_TRAINING_LOSSY)
+    if disclosure == "undisclosed":
+        lossy.extend(f"trainingData:{source}" for source in sorted(counts))
+        entries = []
+    elif disclosure == "partial":
+        lossy.extend(f"trainingData:{source}" for source in sorted(set(counts) - seen_sources))
+    values = {
+        "created": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        **supplied,
+    }
+    payload: dict[str, Any] = {"@context": SOURCELUME_CONTEXT, "type": "TrainingProvenanceRecord"}
+    payload.update({key: value for key, value in values.items() if value not in (None, "", [])})
+    files = {item["path"]: item for item in manifest.get("files", [])}
+    unknown_files = sorted(set(content_urls) - set(files))
+    if unknown_files:
+        raise ValueError(f"unknown manifest file: {', '.join(unknown_files)}")
+    distribution = []
+    for path in sorted(files):
+        url = content_urls.get(path)
+        if url is not None and not isinstance(url, str):
+            raise ValueError(f"contentUrls.{path} must be a URL string")
+        if url:
+            distribution.append({"contentUrl": url, "sha256": files[path]["sha256"]})
+        else:
+            lossy.append(f"contentUrl:{path}")
+    if distribution:
+        payload["distribution"] = distribution
+    if entries:
+        payload["trainingData"] = entries
+    payload["id"] = f"urn:frontrange:{record_identity({k: v for k, v in payload.items() if k != 'created'})}"
+    missing = tuple(key for key in _TRAINING_REQUIRED if key not in payload)
+    if disclosure in {"complete", "partial"} and not entries:
+        missing += ("trainingData",)
+    return MappingResult(payload, tuple(lossy), _TRAINING_UNSUPPORTED, missing)
+
+
 def preview_public(records: Iterable[Mapping[str, Any]], allowlist: Iterable[str], metadata: Mapping[str, Any] | None = None) -> MappingResult:
     allowed = set(allowlist)
     projected = [{key: value for key, value in record.items() if key in allowed} for record in records if not _is_model(record)]
@@ -158,5 +285,6 @@ __all__ = [
     "preview_public",
     "publish",
     "to_sourcelume",
+    "to_sourcelume_training",
     "write_exchange",
 ]
