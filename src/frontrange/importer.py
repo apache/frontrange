@@ -160,14 +160,21 @@ def _model_structure(stage: Path) -> tuple[str, dict[str, tuple[int, ...]], list
     from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, GenerationConfig
 
     raw = _object(stage / "config.json")
+    configs = {"config.json": raw}
     if "configuration_files" in raw:
         from transformers.configuration_utils import get_configuration_file
 
-        # Check the declarations in the same file AutoConfig will load.
+        listed = raw["configuration_files"]
+        if not isinstance(listed, list):
+            raise ModelImportError("configuration_files must be a list of filenames")
+        available = {path.name: path for path in stage.glob("config*.json")}
         try:
-            selected = get_configuration_file(raw["configuration_files"])
-            raw = _object(stage / selected)
-        except (AttributeError, OSError, TypeError, ValueError) as exc:
+            for name in listed:
+                if not isinstance(name, str) or name not in available:
+                    raise ModelImportError(f"invalid configuration filename: {name}")
+                configs[name] = _object(available[name])
+            raw = configs[get_configuration_file(listed)]
+        except (OSError, ValueError) as exc:
             raise ModelImportError(f"invalid model configuration: {exc}") from exc
     if raw.get("model_type") not in MODEL_ARCHITECTURES:
         raise ModelImportError(f"unsupported model type, choose from {MODEL_ARCHITECTURES}")
@@ -186,8 +193,15 @@ def _model_structure(stage: Path) -> tuple[str, dict[str, tuple[int, ...]], list
     except Exception as exc:
         raise ModelImportError(f"invalid model configuration: {exc}") from exc
     architecture = type(model).__name__
-    if declared is not None and declared != [architecture]:
-        raise ModelImportError(f"model architecture conflicts with {architecture}")
+    # Another Transformers version may select a different config from the same bundle.
+    for name, candidate in configs.items():
+        if name == "config.json" and "model_type" not in candidate and "architectures" not in candidate:
+            continue
+        if candidate.get("model_type") != config.model_type:
+            raise ModelImportError(f"{name}: model_type conflicts with {config.model_type}")
+        declared = candidate.get("architectures")
+        if declared is not None and declared != [architecture]:
+            raise ModelImportError(f"{name}: model architecture conflicts with {architecture}")
     if (stage / "generation_config.json").is_file():
         try:
             GenerationConfig.from_pretrained(stage, local_files_only=True)

@@ -47,10 +47,10 @@ def source(tmp_path):
     return src
 
 
-def add_versioned_config(source, **overrides):
+def add_versioned_config(source, filename="config.4.0.0.json", **overrides):
     config = source / "config.json"
     fields = json.loads(config.read_text())
-    versioned = source / "config.4.0.0.json"
+    versioned = source / filename
     versioned.write_text(json.dumps({**fields, **overrides}))
     config.write_text(json.dumps({**fields, "configuration_files": [versioned.name]}))
     return versioned
@@ -160,6 +160,7 @@ def test_invalid_weights(source, tmp_path, case, message):
     ({"model_type": "unknown"}, "unsupported model type"),
     ({"architectures": "LlamaForCausalLM"}, "architectures must be a list"),
     ({"architectures": ["GPT2LMHeadModel"]}, "architecture conflicts"),
+    ({"configuration_files": ["model.safetensors"]}, "invalid configuration filename"),
     ({"num_key_value_heads": 3}, "num_key_value_heads"),
 ])
 def test_invalid_config(source, tmp_path, fields, message):
@@ -339,9 +340,14 @@ def test_versioned_config_survives_move(source, tmp_path):
     assert not verify_bundle(moved).ok
 
 
-def test_versioned_config_architecture_is_checked(source, tmp_path):
-    add_versioned_config(source, architectures=["GPT2LMHeadModel"])
-    with pytest.raises(ValueError, match="architecture conflicts"):
+@pytest.mark.parametrize("filename, fields, message", [
+    ("config.4.0.0.json", {"architectures": ["GPT2LMHeadModel"]}, "architecture conflicts"),
+    ("config.99.0.0.json", {"architectures": ["GPT2LMHeadModel"]}, "architecture conflicts"),
+    ("config.99.0.0.json", {"model_type": "gpt2"}, "model_type"),
+])
+def test_versioned_config_declarations_are_checked(source, tmp_path, filename, fields, message):
+    add_versioned_config(source, filename, **fields)
+    with pytest.raises(ValueError, match=message):
         import_model(str(source), tmp_path / "out")
 
 
