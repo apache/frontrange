@@ -19,8 +19,8 @@
 
 # Sourcelume interoperability decision
 
-Reviewed 2026-12-29 against the Apache Sourcelume specification repository at
-`origin/main` 23d93d7 and its versioned 0.0.1 record documentation:
+Reviewed 2026-12-30 against the Apache Sourcelume specification repository at
+`origin/main` 81d30e8 and its versioned 0.0.1 record documentation:
 
 - [specification repository](https://apache.googlesource.com/sourcelume-spec/)
 - [0.0.1 record fields](https://apache.googlesource.com/sourcelume-spec/+/refs/heads/main/spec/0.0.1/index.md)
@@ -45,6 +45,7 @@ datasets and are ignored.
 | `created` | metadata, defaulting to the time of the export |
 | `distribution` | `contentUrl` from the metadata with `input.content_sha256` |
 | `name`, `license`, `creator`, `contentCreated`, `custodyChain`, and optional fields | metadata only |
+| `inLanguage`, `wasDerivedFrom` (optional lists) | metadata only; language tags and dataset IRIs are never inferred |
 
 Metadata uses the Sourcelume field names and overrides the values taken from the
 record. Unknown keys are rejected. Required fields without a value are omitted
@@ -66,7 +67,7 @@ manifest of the exported model bundle.
 | --- | --- |
 | `identifier`, `name`, `version`, `creator`, `disclosure`, `note` | metadata only |
 | `created` | metadata, defaulting to the time of the export |
-| `trainingData[].dataset`, `phase`, `share` | metadata only |
+| `trainingData[].dataset`, `phase`, `share`, `inLanguage` | metadata only |
 | `trainingData[].tokens` | `run.actual_target_accounting.source_target_counts` |
 | `distribution` | `contentUrls` metadata with SHA-256 from `manifest.files` |
 

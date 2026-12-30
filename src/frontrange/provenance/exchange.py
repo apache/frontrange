@@ -39,11 +39,14 @@ SOURCELUME_VERSION = "0.0.1"
 SOURCELUME_CONTEXT = "https://sourcelume.apache.org/context/0.0.1/sourcelume.jsonld"
 
 _REQUIRED = ("identifier", "name", "license", "creator", "created", "added", "contentCreated", "origin", "custodyChain")
-_OPTIONAL = ("version", "licenseScope", "licenseNote", "licenseCategory", "licenseHistory", "contentCreatedEnd", "contentUrl")
+_OPTIONAL = (
+    "version", "licenseScope", "licenseNote", "licenseCategory", "licenseHistory", "contentCreatedEnd", "contentUrl",
+    "inLanguage", "wasDerivedFrom",
+)
 _TRAINING_REQUIRED = ("identifier", "name", "creator", "created", "disclosure")
 _TRAINING_OPTIONAL = ("version", "note", "trainingData", "contentUrls")
-_TRAINING_ENTRY_KEYS = {"source_id", "dataset", "phase", "share"}
-_TRAINING_PUBLIC_ENTRY_KEYS = {"dataset", "phase", "share"}
+_TRAINING_ENTRY_KEYS = {"source_id", "dataset", "phase", "share", "inLanguage"}
+_TRAINING_PUBLIC_ENTRY_KEYS = {"dataset", "phase", "share", "inLanguage"}
 _TRAINING_LOSSY = (
     "local_record_ids", "run_status", "cumulative_counters", "committed_targets",
     "requested_budget", "software", "config_sha256", "evidence_state",

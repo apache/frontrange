@@ -18,7 +18,7 @@
 """The Sourcelume dataset record produced from a local input record.
 
 ``tests/data/sourcelume-0.0.1.schema.json`` is an unchanged copy of
-``schema/0.0.1/sourcelume.schema.json`` from apache/sourcelume-spec at 23d93d7.
+``schema/0.0.1/sourcelume.schema.json`` from apache/sourcelume-spec at 81d30e8.
 """
 
 import json
@@ -144,3 +144,22 @@ def test_a_content_url_without_a_hash_is_reported():
     result = preview_public([dataset()], ["type"], {"contentUrl": "https://example.org/data.jsonl"})
     assert "contentUrl" in result.lossy_fields
     assert "evidence_state" in result.lossy_fields
+
+
+def test_language_and_derivation_are_part_of_the_dataset_record():
+    import jsonschema
+
+    metadata = {
+        **METADATA,
+        "contentUrl": "https://example.org/data.jsonl",
+        "inLanguage": ["da", "de-AT"],
+        "wasDerivedFrom": ["https://example.org/datasets/source"],
+    }
+    payload = to_sourcelume([dataset()], metadata).payload
+
+    assert payload["inLanguage"] == ["da", "de-AT"]
+    assert payload["wasDerivedFrom"] == ["https://example.org/datasets/source"]
+    validator = jsonschema.Draft202012Validator(
+        json.loads(SCHEMA.read_text()), format_checker=jsonschema.Draft202012Validator.FORMAT_CHECKER,
+    )
+    assert [error.message for error in validator.iter_errors(payload)] == []

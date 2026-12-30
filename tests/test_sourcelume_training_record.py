@@ -18,7 +18,7 @@
 """Sourcelume training records produced from local run evidence.
 
 The schema copy in tests/data is unchanged from apache/sourcelume-spec at
-23d93d7.
+81d30e8.
 """
 
 import json
@@ -421,3 +421,16 @@ def test_training_data_order_does_not_change_the_record_identity():
 def test_exchange_record_keeps_training_missing_fields():
     result = exchange.to_sourcelume_training(records(), {"disclosure": "partial"}, manifest=MANIFEST)
     assert exchange.exchange_record(result)["missing_fields"] == list(result.missing_fields)
+
+
+def test_a_training_entry_can_name_the_languages_of_its_slice():
+    import jsonschema
+
+    entries = [{**METADATA["trainingData"][0], "inLanguage": ["da"]}, METADATA["trainingData"][1]]
+    result = exchange.to_sourcelume_training(records(), {**METADATA, "trainingData": entries}, manifest=MANIFEST)
+
+    assert [entry.get("inLanguage") for entry in result.payload["trainingData"]] == [["da"], None]
+    validator = jsonschema.Draft202012Validator(
+        json.loads(SCHEMA.read_text()), format_checker=jsonschema.Draft202012Validator.FORMAT_CHECKER,
+    )
+    assert [error.message for error in validator.iter_errors(result.payload)] == []
