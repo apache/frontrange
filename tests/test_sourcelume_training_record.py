@@ -434,3 +434,31 @@ def test_a_training_entry_can_name_the_languages_of_its_slice():
         json.loads(SCHEMA.read_text()), format_checker=jsonschema.Draft202012Validator.FORMAT_CHECKER,
     )
     assert [error.message for error in validator.iter_errors(result.payload)] == []
+
+
+def test_empty_optional_entry_values_are_omitted():
+    import jsonschema
+
+    bare = [{key: entry[key] for key in ("source_id", "dataset")} for entry in METADATA["trainingData"]]
+    empty = [{**bare[0], "phase": None, "share": "", "inLanguage": []}, bare[1]]
+
+    result = exchange.to_sourcelume_training(records(), {**METADATA, "trainingData": empty}, manifest=MANIFEST)
+
+    assert result.payload["trainingData"] == [
+        {"dataset": DATASET_A, "tokens": 25},
+        {"dataset": DATASET_B, "tokens": 75},
+    ]
+    omitted = exchange.to_sourcelume_training(records(), {**METADATA, "trainingData": bare}, manifest=MANIFEST)
+    assert result.payload["id"] == omitted.payload["id"]
+    validator = jsonschema.Draft202012Validator(
+        json.loads(SCHEMA.read_text()), format_checker=jsonschema.Draft202012Validator.FORMAT_CHECKER,
+    )
+    assert [error.message for error in validator.iter_errors(result.payload)] == []
+
+
+def test_a_zero_share_is_a_statement_and_is_kept():
+    entries = [{**METADATA["trainingData"][0], "share": 0}, METADATA["trainingData"][1]]
+
+    result = exchange.to_sourcelume_training(records(), {**METADATA, "trainingData": entries}, manifest=MANIFEST)
+
+    assert result.payload["trainingData"][0]["share"] == 0

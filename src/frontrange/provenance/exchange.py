@@ -69,6 +69,11 @@ def _is_model(record: Mapping[str, Any]) -> bool:
     return record.get("source_type") == "pretrained_model"
 
 
+def _without_empty(values: Mapping[str, Any]) -> dict[str, Any]:
+    """Drop fields nobody stated: Sourcelume omits them rather than accepting an empty value."""
+    return {key: value for key, value in values.items() if value not in (None, "", [])}
+
+
 def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, Any] | None = None) -> MappingResult:
     """Describe the one input dataset in ``records`` as a Sourcelume ``ProvenanceRecord``.
 
@@ -100,7 +105,7 @@ def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, A
     }
     content_url = values.pop("contentUrl", None)
     payload: dict[str, Any] = {"@context": SOURCELUME_CONTEXT, "type": "ProvenanceRecord"}
-    payload.update({key: value for key, value in values.items() if value not in (None, "", [])})
+    payload.update(_without_empty(values))
     lossy = ["source_revision", "selection", "terms", "rights", "evidence_state", "private_evidence"]
     if content_url and record.get("content_sha256"):
         payload["distribution"] = [{"contentUrl": content_url, "sha256": record["content_sha256"]}]
@@ -185,7 +190,7 @@ def to_sourcelume_training(
             raise ValueError(f"source_id not referenced by run: {source_id}")
         if source_id not in counts:
             raise ValueError(f"no target count for source_id: {source_id}")
-        entry = {key: value for key, value in item.items() if key in _TRAINING_PUBLIC_ENTRY_KEYS}
+        entry = _without_empty({key: value for key, value in item.items() if key in _TRAINING_PUBLIC_ENTRY_KEYS})
         entry["tokens"] = counts[source_id]
         entries.append(entry)
     entries.sort(key=canonical_bytes)
@@ -208,7 +213,7 @@ def to_sourcelume_training(
         **supplied,
     }
     payload: dict[str, Any] = {"@context": SOURCELUME_CONTEXT, "type": "TrainingProvenanceRecord"}
-    payload.update({key: value for key, value in values.items() if value not in (None, "", [])})
+    payload.update(_without_empty(values))
     files = {item["path"]: item for item in manifest.get("files", [])}
     unknown_files = sorted(set(content_urls) - set(files))
     if unknown_files:
