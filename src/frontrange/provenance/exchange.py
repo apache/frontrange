@@ -141,10 +141,10 @@ def to_sourcelume_training(
     if unknown:
         raise ValueError(f"unknown Sourcelume training metadata: {', '.join(unknown)}")
     disclosure = supplied.get("disclosure")
-    training_data = supplied.pop("trainingData", [])
+    training_data = supplied.pop("trainingData", None) or []
     if disclosure == "undisclosed" and training_data:
         raise ValueError("undisclosed disclosure must omit trainingData")
-    content_urls = supplied.pop("contentUrls", {})
+    content_urls = supplied.pop("contentUrls", None) or {}
     local_records = list(records)
     runs = [record for record in local_records if record.get("type") == "run"]
     if len(runs) != 1:

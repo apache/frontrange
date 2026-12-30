@@ -462,3 +462,14 @@ def test_a_zero_share_is_a_statement_and_is_kept():
     result = exchange.to_sourcelume_training(records(), {**METADATA, "trainingData": entries}, manifest=MANIFEST)
 
     assert result.payload["trainingData"][0]["share"] == 0
+
+
+@pytest.mark.parametrize("empty", [None, "", []])
+def test_empty_training_data_and_content_urls_mean_not_stated(empty):
+    metadata = {**METADATA, "disclosure": "undisclosed", "trainingData": empty, "contentUrls": empty}
+
+    result = exchange.to_sourcelume_training(records(), metadata, manifest=MANIFEST)
+
+    assert result.missing_fields == ()
+    assert "trainingData" not in result.payload
+    assert "distribution" not in result.payload
