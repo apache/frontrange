@@ -86,6 +86,22 @@ def _shard_distribution(inputs: list[Mapping[str, Any]], urls: Any) -> list[dict
     return [{"contentUrl": urls[digest], "sha256": digest} for digest in sorted(digests)]
 
 
+def source_target_counts(run_record: Mapping[str, Any]) -> dict[str, int] | None:
+    """Consumed prediction targets per source, or ``None`` if the run records none."""
+    accounting = run_record.get("actual_target_accounting", {})
+    if not isinstance(accounting, Mapping):
+        raise ValueError("actual_target_accounting must be an object")
+    if "source_target_counts" not in accounting:
+        return None
+    counts = accounting["source_target_counts"]
+    if not isinstance(counts, Mapping):
+        raise ValueError("source_target_counts must be an object")
+    for source, value in counts.items():
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"invalid target count for {source}: {value!r}")
+    return dict(counts)
+
+
 def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, Any] | None = None) -> MappingResult:
     """Describe one logical dataset, including any shards sharing its source ID.
 
@@ -170,19 +186,11 @@ def to_sourcelume_training(
     if len(runs) != 1:
         raise ValueError(f"Sourcelume training mapping needs exactly one run record, got {len(runs)}")
     run_record = runs[0]
-    accounting = run_record.get("actual_target_accounting", {})
-    if not isinstance(accounting, Mapping):
-        raise ValueError("actual_target_accounting must be an object")
-    has_counts = "source_target_counts" in accounting
-    counts = accounting.get("source_target_counts", {})
-    if not isinstance(counts, Mapping):
-        raise ValueError("source_target_counts must be an object")
-    if training_data and not has_counts:
-        raise ValueError("run record has no source target counts")
-    counts = dict(counts)
-    for source, value in counts.items():
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            raise ValueError(f"invalid target count for {source}: {value!r}")
+    counts = source_target_counts(run_record)
+    if counts is None:
+        if training_data:
+            raise ValueError("run record has no source target counts")
+        counts = {}
     inputs = [record for record in local_records if record.get("type") == "input"]
     run_input_ids = set(run_record.get("input_records", []))
     entries = []
@@ -218,7 +226,7 @@ def to_sourcelume_training(
         missing_sources = sorted(set(counts) - seen_sources)
         if missing_sources:
             raise ValueError(f"complete disclosure missing counted sources: {', '.join(missing_sources)}")
-        committed = accounting.get("committed_targets")
+        committed = run_record.get("actual_target_accounting", {}).get("committed_targets")
         actual = sum(entry["tokens"] for entry in entries)
         if committed is not None and actual != committed:
             raise ValueError(f"complete disclosure committed target mismatch: {actual} != {committed}")

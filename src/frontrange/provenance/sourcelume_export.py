@@ -30,7 +30,7 @@ import tempfile
 from typing import Any, Mapping, Sequence
 
 from .core import load_bundle_manifest, parse_json, verify_bundle
-from .exchange import MappingResult, to_sourcelume, to_sourcelume_training
+from .exchange import MappingResult, source_target_counts, to_sourcelume, to_sourcelume_training
 
 
 _DISCLOSURES = ("complete", "partial", "undisclosed")
@@ -122,7 +122,7 @@ def _token_counts(records: Sequence[Mapping[str, Any]]) -> Mapping[str, int]:
     """Consumed prediction targets per source."""
     for record in records:
         if record.get("type") == "run":
-            return record.get("actual_target_accounting", {}).get("source_target_counts", {})
+            return source_target_counts(record) or {}
     raise ValueError("the bundle has no training run; only a trained export can be described")
 
 

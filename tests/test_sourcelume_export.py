@@ -435,3 +435,24 @@ def test_rejects_false_content_urls(bundle, tmp_path, capsys):
     assert _export(bundle, tmp_path, _both_datasets(tmp_path), contentUrls=False) == 2
 
     assert "model.json: contentUrls must be an object" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "accounting, message",
+    [
+        (None, "actual_target_accounting must be an object"),
+        ([], "actual_target_accounting must be an object"),
+        ({"source_target_counts": None}, "source_target_counts must be an object"),
+    ],
+)
+def test_rejects_unreadable_token_accounting(tmp_path, capsys, accounting, message):
+    handmade = tmp_path / "handmade"
+    handmade.mkdir()
+    (handmade / "config.json").write_text("{}", encoding="utf-8")
+    run = {"run_id": "r1", "status": "completed", "segments": [], "actual_target_accounting": accounting}
+    build_bundle_manifest(handmade, records=[make_record("run", run)])
+
+    assert _export(handmade, tmp_path, []) == 2
+
+    assert message in capsys.readouterr().err
+    assert not (tmp_path / "records").exists()
