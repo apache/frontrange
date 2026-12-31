@@ -23,7 +23,7 @@ import json
 import os
 from pathlib import Path
 import sys
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dataclasses import replace
 
@@ -35,7 +35,8 @@ from .provenance import canonical_bytes, inspect_bundle, load_policy, sha256_fil
 from .provenance.core import sha256_bytes
 from .tokenizer import TinyWordLevelTokenizer, load_tokenizer
 
-
+if TYPE_CHECKING:
+    from .evaluate import EvaluationResult
 
 NOISE_K = 1.96 * 2 ** 0.5   # 95% for the difference of two single runs, given the seed SD
 
@@ -84,7 +85,9 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--batch-size", type=int, default=1)
     evaluate.add_argument("--max-batches", type=int)
     evaluate.add_argument("--device", default="cpu")
-    evaluate.add_argument("--provenance-output", type=Path, help="write an evaluation provenance record to a new JSON file")
+    evaluate.add_argument(
+        "--provenance-output", type=Path, help="write an evaluation provenance record to a new JSON file"
+    )
 
     sample = commands.add_parser("sample", help="sample from a checkpoint")
     sample.add_argument("--checkpoint", type=Path, required=True)
@@ -271,6 +274,40 @@ def _reader(path: Path, split: str) -> SequenceReader:
         raise
 
 
+def _checked_checkpoint_digest(checkpoint: Path, before: os.stat_result) -> str:
+    """Check for replacement or modification between model loading and the end of hashing."""
+    digest = sha256_file(checkpoint)
+    after = checkpoint.stat()
+    if (
+        not os.path.samestat(before, after)
+        or before.st_mtime_ns != after.st_mtime_ns
+        or before.st_ctime_ns != after.st_ctime_ns
+    ):
+        raise ValueError("checkpoint changed during evaluation")
+    return digest
+
+
+def _write_evaluation_record(
+    output: Path,
+    result: EvaluationResult,
+    dataset: SequenceReader,
+    settings: dict[str, Any],
+    checkpoint_digest: str,
+) -> None:
+    from .evaluate import evaluation_record
+
+    input_identity = dataset.manifest.get("identity") or sha256_bytes(canonical_bytes(dataset.manifest))
+    record = evaluation_record(
+        result,
+        split=dataset.split,
+        settings=settings,
+        input_identity=input_identity,
+        model_identity=checkpoint_digest,
+    )
+    payload = canonical_bytes(record) + b"\n"
+    atomic_file(output, lambda handle: handle.write(payload), replace=False)
+
+
 def _bench(args: Any) -> int:
     from .bench import runner
     from .bench.tasks import SUITES, TASKS
@@ -345,8 +382,6 @@ def apply_memory_fraction(environ: Any = None) -> float | None:
     trainer sharing a card with an inference server (vLLM preallocates its
     share) fails with its own out-of-memory error instead of starving the
     server. Returns the fraction applied, or None."""
-    import os
-
     fraction = parse_memory_fraction((environ if environ is not None else os.environ).get(MEMORY_FRACTION_ENV))
     if fraction is None:
         return None
@@ -507,7 +542,7 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "evaluate":
-        from .evaluate import evaluate as run_evaluation, evaluation_record
+        from .evaluate import evaluate as run_evaluation
 
         checkpoint_stat = args.checkpoint.stat() if args.provenance_output is not None else None
         _config, model, _tokenizer = _checkpoint_model(args.checkpoint)
@@ -516,23 +551,8 @@ def _main(argv: list[str] | None = None) -> int:
         result = run_evaluation(model, dataset, **settings)
 
         if checkpoint_stat is not None:
-            checkpoint_digest = sha256_file(args.checkpoint)
-            current_stat = args.checkpoint.stat()
-            if (
-                not os.path.samestat(checkpoint_stat, current_stat)
-                or checkpoint_stat.st_mtime_ns != current_stat.st_mtime_ns
-                or checkpoint_stat.st_ctime_ns != current_stat.st_ctime_ns
-            ):
-                raise ValueError("checkpoint changed during evaluation")
-            record = evaluation_record(
-                result,
-                split=dataset.split,
-                settings=settings,
-                input_identity=dataset.manifest.get("identity") or sha256_bytes(canonical_bytes(dataset.manifest)),
-                model_identity=checkpoint_digest,
-            )
-            payload = canonical_bytes(record) + b"\n"
-            atomic_file(args.provenance_output, lambda handle: handle.write(payload), replace=False)
+            digest = _checked_checkpoint_digest(args.checkpoint, checkpoint_stat)
+            _write_evaluation_record(args.provenance_output, result, dataset, settings, digest)
         print(json.dumps(result.__dict__, sort_keys=True))
         return 0
 
