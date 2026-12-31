@@ -456,3 +456,17 @@ def test_rejects_unreadable_token_accounting(tmp_path, capsys, accounting, messa
 
     assert message in capsys.readouterr().err
     assert not (tmp_path / "records").exists()
+
+
+@pytest.mark.parametrize("input_records", [None, 5, [["nested"]]])
+def test_rejects_unreadable_input_references(tmp_path, capsys, input_records):
+    handmade = tmp_path / "handmade"
+    handmade.mkdir()
+    (handmade / "config.json").write_text("{}", encoding="utf-8")
+    run = {"run_id": "r1", "status": "completed", "segments": [], "input_records": input_records}
+    build_bundle_manifest(handmade, records=[make_record("run", run)])
+
+    assert _export(handmade, tmp_path, []) == 2
+
+    assert "input_records must be a list of record IDs" in capsys.readouterr().err
+    assert not (tmp_path / "records").exists()

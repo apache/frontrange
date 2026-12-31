@@ -102,6 +102,13 @@ def source_target_counts(run_record: Mapping[str, Any]) -> dict[str, int] | None
     return dict(counts)
 
 
+def _run_input_ids(run_record: Mapping[str, Any]) -> set[str]:
+    references = run_record.get("input_records", [])
+    if not isinstance(references, list) or not all(isinstance(item, str) for item in references):
+        raise ValueError("input_records must be a list of record IDs")
+    return set(references)
+
+
 def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, Any] | None = None) -> MappingResult:
     """Describe one logical dataset, including any shards sharing its source ID.
 
@@ -192,7 +199,7 @@ def to_sourcelume_training(
             raise ValueError("run record has no source target counts")
         counts = {}
     inputs = [record for record in local_records if record.get("type") == "input"]
-    run_input_ids = set(run_record.get("input_records", []))
+    run_input_ids = _run_input_ids(run_record)
     entries = []
     seen_sources = set()
     for item in training_data:
