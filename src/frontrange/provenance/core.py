@@ -306,6 +306,20 @@ def _load_object(path: Path) -> Any:
         raise ProvenanceError(f"cannot read {path}: {exc}") from exc
 
 
+def _check_manifest_entries(manifest: Mapping[str, Any]) -> None:
+    """Reject manifest lists whose entries a consumer could not read."""
+    records = manifest.get("records")
+    if not isinstance(records, list) or any(
+        not isinstance(item, Mapping) or not isinstance(item.get("id"), str) for item in records
+    ):
+        raise ProvenanceError("manifest records must be a list of objects with a string id")
+    files = manifest.get("files")
+    if not isinstance(files, list) or any(
+        not isinstance(item, Mapping) or not isinstance(item.get("path"), str) for item in files
+    ):
+        raise ProvenanceError("manifest files must be a list of objects with a string path")
+
+
 def load_bundle_manifest(root: str | Path) -> dict[str, Any]:
     bundle = Path(root)
     path = bundle / MANIFEST_NAME if bundle.is_dir() else bundle
@@ -314,8 +328,11 @@ def load_bundle_manifest(root: str | Path) -> dict[str, Any]:
     if not path.exists() and bundle.is_dir():
         path = bundle / COMPAT_MANIFEST_NAME
     value = _load_object(path)
+    if not isinstance(value, Mapping):
+        raise ProvenanceError("bundle manifest is not a JSON object")
     if value.get("format") != BUNDLE_FORMAT:
         raise UnsupportedVersionError("bundle has no supported completion manifest")
+    _check_manifest_entries(value)
     return value
 
 
@@ -410,6 +427,8 @@ def inspect_bundle(root: str | Path) -> dict[str, Any]:
     except UnsupportedVersionError:
         legacy_path = bundle / COMPAT_MANIFEST_NAME
         legacy = _load_object(legacy_path)
+        if not isinstance(legacy, Mapping):
+            raise ProvenanceError("legacy manifest is not a JSON object")
         return {
             "format": legacy.get("format", "legacy"),
             "legacy": True,

@@ -26,6 +26,7 @@ from frontrange.provenance import (
     inspect_bundle,
     make_record,
     parse_json,
+    record_identity,
     verify_bundle,
 )
 from frontrange.provenance.exchange import to_sourcelume
@@ -149,3 +150,64 @@ def test_preparation_records_mixed_source_target_attribution(tmp_path):
     manifest = json.loads((prepared / "manifest.json").read_text(encoding="utf-8"))
     assert {record["type"] for record in manifest["provenance"]["records"]} == {"input", "preparation"}
     assert manifest["splits"]["train"]["source_target_counts"] == {"A": 4, "B": 5}
+
+
+def _rewrite_manifest(bundle, mutate):
+    """Change the manifest and re-seal it, so only the mutation is wrong."""
+    path = bundle / "provenance-manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    mutate(manifest)
+    unsigned = {key: value for key, value in manifest.items() if key != "artifact_id"}
+    manifest["artifact_id"] = record_identity(unsigned)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_verify_rejects_a_manifest_that_is_not_an_object(tmp_path):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "provenance-manifest.json").write_text("[]", encoding="utf-8")
+
+    result = verify_bundle(tmp_path)
+
+    assert not result.ok
+    assert result.schema["status"] == "invalid"
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda manifest: manifest.pop("records"),
+        lambda manifest: manifest.update(records="abc"),
+        lambda manifest: manifest.update(records=["x"]),
+        lambda manifest: manifest.update(records=[5]),
+        lambda manifest: manifest.update(records=[{"id": 5}]),
+    ],
+    ids=["missing", "not-a-list", "string-entry", "number-entry", "non-string-id"],
+)
+def test_verify_rejects_unreadable_manifest_record_entries(tmp_path, mutate):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    run = make_record("run", {"run_id": "r1", "status": "completed", "segments": []})
+    build_bundle_manifest(tmp_path, records=[run])
+    _rewrite_manifest(tmp_path, mutate)
+
+    result = verify_bundle(tmp_path)
+
+    assert not result.ok
+    assert result.schema["status"] == "invalid"
+
+
+def test_verify_rejects_a_non_string_manifest_path(tmp_path):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "5").write_text("payload", encoding="utf-8")
+    build_bundle_manifest(tmp_path)
+
+    def mutate(manifest):
+        for item in manifest["files"]:
+            if item["path"] == "5":
+                item["path"] = 5
+
+    _rewrite_manifest(tmp_path, mutate)
+
+    result = verify_bundle(tmp_path)
+
+    assert not result.ok
+    assert result.schema["status"] == "invalid"

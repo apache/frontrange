@@ -30,7 +30,7 @@ from frontrange.config import model_recipe
 from frontrange.data import SequenceReader
 from frontrange.export import export_checkpoint
 from frontrange.prepare import prepare_splits
-from frontrange.provenance import build_bundle_manifest, make_record
+from frontrange.provenance import build_bundle_manifest, make_record, record_identity
 from frontrange.tokenizer import TinyWordLevelTokenizer
 from frontrange.train import train
 
@@ -279,6 +279,40 @@ def test_rejects_a_modified_bundle(bundle, tmp_path, capsys):
     assert _export(modified, tmp_path, _both_datasets(tmp_path)) == 2
 
     assert "config.json" in capsys.readouterr().err
+    assert not (tmp_path / "records").exists()
+
+
+def _rewrite_manifest(bundle, mutate):
+    """Change the manifest and re-seal it, so only the mutation is wrong."""
+    path = bundle / "provenance-manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    mutate(manifest)
+    unsigned = {key: value for key, value in manifest.items() if key != "artifact_id"}
+    manifest["artifact_id"] = record_identity(unsigned)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+@pytest.mark.parametrize("mutation", ["not-an-object", "missing-records", "string-records"])
+def test_rejects_a_bundle_whose_manifest_is_unreadable(tmp_path, capsys, mutation):
+    handmade = tmp_path / "handmade"
+    handmade.mkdir()
+    (handmade / "config.json").write_text("{}", encoding="utf-8")
+    run = make_record("run", {"run_id": "r1", "status": "completed", "segments": []})
+    build_bundle_manifest(handmade, records=[run])
+    if mutation == "not-an-object":
+        (handmade / "provenance-manifest.json").write_text("[]", encoding="utf-8")
+    else:
+        def mutate(manifest):
+            if mutation == "missing-records":
+                manifest.pop("records")
+            else:
+                manifest["records"] = ["x"]
+
+        _rewrite_manifest(handmade, mutate)
+
+    assert _export(handmade, tmp_path, []) == 2
+
+    assert "bundle does not verify" in capsys.readouterr().err
     assert not (tmp_path / "records").exists()
 
 
