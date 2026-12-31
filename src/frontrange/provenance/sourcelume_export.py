@@ -18,17 +18,22 @@
 """Write Sourcelume records for an exported bundle and the producer's claims.
 
 Offline: the bundle supplies the local evidence, one JSON file per model and per
-dataset supplies the claims.  Nothing is published and nothing is guessed.
+dataset supplies the claims.  Nothing is published, nothing is guessed, and a
+claim that would not end up in a record is an error.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import tempfile
 from typing import Any, Mapping, Sequence
 
 from .core import load_bundle_manifest, parse_json, verify_bundle
 from .exchange import MappingResult, to_sourcelume, to_sourcelume_training
+
+
+_DISCLOSURES = ("complete", "partial", "undisclosed")
 
 
 @dataclass(frozen=True)
@@ -41,38 +46,56 @@ class _DatasetClaim:
     metadata: dict[str, Any]
 
 
-def export_sourcelume(bundle: Path, model_file: Path, dataset_files: Sequence[Path], output: Path) -> list[Path]:
-    """Write one record per claim file into the new directory ``output``."""
-    _check_output(output, [model_file, *dataset_files])
+def export_sourcelume(
+    bundle: Path, model_file: Path, dataset_files: Sequence[Path], output: Path,
+) -> dict[Path, MappingResult]:
+    """Write one record per claim file into the new directory ``output``.
+
+    Returns every written file with its mapping, which also names what the record
+    leaves out.
+    """
+    _check_output(bundle, output, [model_file, *dataset_files])
     manifest, records = _load_bundle(bundle)
+    counts = _token_counts(records)
     model_claim = _read_model_claim(model_file)
     claims = [_read_dataset_claim(path) for path in dataset_files]
+    _check_one_claim_per_source(claims)
 
-    counts = _token_counts(records)
     disclosure = model_claim.get("disclosure")
     uncovered = _uncovered_sources(counts, claims) if disclosure == "complete" else []
 
     results = {claim.path: _dataset_record(records, claim) for claim in claims}
+    _check_phases_are_used(claims, disclosure, counts)
     # No entries when the producer discloses none.  With sources uncovered the
     # mapper would stop at the first gap; withholding the entries lets it still
     # report what the model file itself lacks.
     listed = [] if disclosure == "undisclosed" or uncovered else _training_data(claims, results, counts)
-    results[model_file] = to_sourcelume_training(
-        records, {**model_claim, "trainingData": listed}, manifest=manifest,
-    )
+    try:
+        results[model_file] = to_sourcelume_training(
+            records, {**model_claim, "trainingData": listed}, manifest=manifest,
+        )
+    except ValueError as error:
+        raise ValueError(f"{model_file.name}: {error}") from error
     _require_complete(results, model_file, uncovered, counts)
     return _write(output, results)
 
 
-def _check_output(output: Path, claim_files: Sequence[Path]) -> None:
+def _record_name(claim_file: Path) -> str:
+    return f"{claim_file.stem}.jsonld"
+
+
+def _check_output(bundle: Path, output: Path, claim_files: Sequence[Path]) -> None:
     if output.exists():
         raise ValueError(f"output {output} already exists; refusing to overwrite")
+    if output.resolve().is_relative_to(bundle.resolve()):
+        raise ValueError(f"output {output} is inside the bundle, which would no longer verify")
     names: set[str] = set()
     for claim_file in claim_files:
-        name = _output_path(output, claim_file).name
-        if name in names:
+        name = _record_name(claim_file)
+        # Some file systems treat names that differ only in case as one file.
+        if name.casefold() in names:
             raise ValueError(f"two input files would write {name}; rename one of them")
-        names.add(name)
+        names.add(name.casefold())
 
 
 def _load_bundle(bundle: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -88,17 +111,33 @@ def _load_bundle(bundle: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return manifest, records
 
 
+def _token_counts(records: Sequence[Mapping[str, Any]]) -> Mapping[str, int]:
+    """Consumed prediction targets per source."""
+    for record in records:
+        if record.get("type") == "run":
+            return record.get("actual_target_accounting", {}).get("source_target_counts", {})
+    raise ValueError("the bundle has no training run; only a trained export can be described")
+
+
 def _read_object(path: Path) -> dict[str, Any]:
-    value = parse_json(path.read_bytes())
+    try:
+        value = parse_json(path.read_bytes())
+    except ValueError as error:
+        raise ValueError(f"{path.name}: {error}") from error
     if not isinstance(value, dict):
         raise ValueError(f"{path.name}: expected a JSON object")
     return value
 
 
 def _read_model_claim(path: Path) -> dict[str, Any]:
+    """Read the model file and check the values the export itself relies on."""
     claim = _read_object(path)
     if "trainingData" in claim:
         raise ValueError(f"{path.name}: trainingData is built from the dataset files")
+    if claim.get("disclosure") not in (None, "", *_DISCLOSURES):
+        raise ValueError(f"{path.name}: disclosure must be one of {', '.join(_DISCLOSURES)}")
+    if not isinstance(claim.get("contentUrls") or {}, dict):
+        raise ValueError(f"{path.name}: contentUrls must be an object of bundle file to URL")
     return claim
 
 
@@ -108,6 +147,15 @@ def _read_dataset_claim(path: Path) -> _DatasetClaim:
     if not isinstance(source_id, str) or not source_id:
         raise ValueError(f"{path.name}: source_id is required")
     return _DatasetClaim(path, source_id, metadata.pop("phase", None), metadata)
+
+
+def _check_one_claim_per_source(claims: Sequence[_DatasetClaim]) -> None:
+    claimed_by: dict[str, str] = {}
+    for claim in claims:
+        if claim.source_id in claimed_by:
+            first = claimed_by[claim.source_id]
+            raise ValueError(f"{first} and {claim.path.name} both name the source_id {claim.source_id}")
+        claimed_by[claim.source_id] = claim.path.name
 
 
 def _dataset_record(records: Sequence[Mapping[str, Any]], claim: _DatasetClaim) -> MappingResult:
@@ -122,12 +170,15 @@ def _dataset_record(records: Sequence[Mapping[str, Any]], claim: _DatasetClaim) 
         raise ValueError(f"{claim.path.name}: {error}") from error
 
 
-def _token_counts(records: Sequence[Mapping[str, Any]]) -> Mapping[str, int]:
-    """Consumed prediction targets per source; a bundle without a run has none."""
-    for record in records:
-        if record.get("type") == "run":
-            return record.get("actual_target_accounting", {}).get("source_target_counts", {})
-    return {}
+def _check_phases_are_used(
+    claims: Sequence[_DatasetClaim], disclosure: str | None, counts: Mapping[str, int],
+) -> None:
+    """A phase is part of a training data entry; without one it would be lost."""
+    for claim in claims:
+        if claim.phase and (disclosure == "undisclosed" or claim.source_id not in counts):
+            raise ValueError(
+                f"{claim.path.name}: phase would be lost, the model record does not list {claim.source_id}"
+            )
 
 
 def _uncovered_sources(counts: Mapping[str, int], claims: Sequence[_DatasetClaim]) -> list[str]:
@@ -162,15 +213,17 @@ def _require_complete(
         raise ValueError("\n".join(["nothing written, records are incomplete", *gaps]))
 
 
-def _output_path(output: Path, claim_file: Path) -> Path:
-    return output / f"{claim_file.stem}.jsonld"
-
-
-def _write(output: Path, results: Mapping[Path, MappingResult]) -> list[Path]:
-    output.mkdir(parents=True)
-    written = []
-    for claim_file, result in results.items():
-        path = _output_path(output, claim_file)
-        path.write_text(json.dumps(result.payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-        written.append(path)
+def _write(output: Path, results: Mapping[Path, MappingResult]) -> dict[Path, MappingResult]:
+    """Create ``output`` with every record in it, or not at all."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    written = {}
+    with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
+        staging = Path(scratch) / "records"
+        staging.mkdir()
+        for claim_file, result in results.items():
+            name = _record_name(claim_file)
+            record = json.dumps(result.payload, sort_keys=True, indent=2) + "\n"
+            (staging / name).write_text(record, encoding="utf-8")
+            written[output / name] = result
+        staging.rename(output)
     return written

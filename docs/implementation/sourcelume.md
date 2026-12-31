@@ -135,22 +135,30 @@ keys are the dataset metadata described above.
 
 The `source_id` is the one given to `frontrange prepare --source-descriptor`.
 Without a descriptor it is `local:<sha256 of the file>`, and the dataset file also
-has to supply `identifier` and `origin`. With `disclosure` set to `complete` and
-no dataset files, the command lists the IDs that need one.
+has to supply `identifier`, `origin` and `added`. With `disclosure` set to
+`complete` and no dataset files, the command lists the IDs that need one.
 
-- The bundle has to verify with complete evidence.
+- The bundle has to come from a training run and verify with complete evidence.
 - `trainingData` is built from the dataset files. Sources without consumed
   targets, such as validation data, get a dataset record but no entry.
 - `complete` needs a dataset file for every counted source, `partial` accepts a
   subset, `undisclosed` writes no `trainingData`.
-- If anything required is missing, every gap is listed and nothing is written
-  (exit code 2). The output directory must not exist yet.
-- Records are named after their input files. Validate them against the
+- A `phase` for a source that the model record does not list is rejected, not
+  dropped.
+- Missing required fields are listed for all files at once. Other problems, such
+  as an unknown key, are reported one at a time. Either way the exit code is 2 and
+  no records are written.
+- Records are named after their input files. The output directory must not exist
+  yet and must lie outside the bundle.
+- The command prints each written file with its `lossy_fields` and
+  `unsupported_fields`.
+- Value types are not checked here. Validate the records against the
   specification before publishing.
 
-Each `source_id` has to belong to exactly one input file. A dataset spread over
-several files, or training and validation data sharing an ID, is rejected; give
-each file its own ID. `share` is not supported.
+A `source_id` can have only one dataset file, and it has to belong to exactly one
+input of the bundle. A dataset file is therefore rejected for a dataset spread
+over several input files, or for an ID that training and validation data share;
+give each file its own ID. `share` is not supported.
 
 Sourcelume record IRIs use `urn:frontrange:<sha256>` over the record content
 without `id` and `created`, so corrected claims get a new IRI.

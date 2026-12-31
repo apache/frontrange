@@ -424,7 +424,11 @@ def _main(argv: list[str] | None = None) -> int:
             from .provenance.sourcelume_export import export_sourcelume
 
             written = export_sourcelume(args.path, args.model, args.dataset, args.output)
-            print(json.dumps({"output": str(args.output), "records": [path.name for path in written]}, sort_keys=True))
+            records = [
+                {"file": path.name, "lossy_fields": result.lossy_fields, "unsupported_fields": result.unsupported_fields}
+                for path, result in written.items()
+            ]
+            print(json.dumps({"output": str(args.output), "records": records}, sort_keys=True, indent=2))
             return 0
         policy = load_policy(args.policy) if args.policy else None
         result = verify_bundle(args.path, policy=policy)

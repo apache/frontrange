@@ -29,6 +29,7 @@ from frontrange.config import model_recipe
 from frontrange.data import SequenceReader
 from frontrange.export import export_checkpoint
 from frontrange.prepare import prepare_splits
+from frontrange.provenance import build_bundle_manifest
 from frontrange.tokenizer import TinyWordLevelTokenizer
 from frontrange.train import train
 
@@ -88,8 +89,8 @@ def _dataset_file(tmp_path, name, source_id, **overrides):
     return _json_file(tmp_path / f"{name}.json", {key: value for key, value in content.items() if value is not None})
 
 
-def _export(bundle, tmp_path, datasets, **model):
-    arguments = ["provenance", "sourcelume", str(bundle), "--output", str(tmp_path / "records")]
+def _export(bundle, tmp_path, datasets, *, output=None, **model):
+    arguments = ["provenance", "sourcelume", str(bundle), "--output", str(output or tmp_path / "records")]
     arguments += ["--model", str(_json_file(tmp_path / "model.json", {**MODEL, **model}))]
     for dataset in datasets:
         arguments += ["--dataset", str(dataset)]
@@ -242,3 +243,98 @@ def test_refuses_two_input_files_with_the_same_stem(bundle, tmp_path, capsys):
     assert _export(bundle, tmp_path, datasets, disclosure="partial") == 2
 
     assert "model.jsonld" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("disclosure", ["Complete", ["complete"]])
+def test_rejects_an_unknown_disclosure(bundle, tmp_path, capsys, disclosure):
+    assert _export(bundle, tmp_path, [], disclosure=disclosure) == 2
+
+    assert "model.json: disclosure must be one of" in capsys.readouterr().err
+
+
+def test_rejects_content_urls_that_are_not_an_object(bundle, tmp_path, capsys):
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path), contentUrls=["config.json"]) == 2
+
+    assert "model.json: contentUrls must be an object" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("source_id, disclosure", [("fx:a", "undisclosed"), ("fx:v", "partial")])
+def test_rejects_a_phase_that_would_be_dropped(bundle, tmp_path, capsys, source_id, disclosure):
+    datasets = [_dataset_file(tmp_path, "corpus", source_id, phase="evaluation")]
+    if source_id != "fx:a":
+        datasets.append(_dataset_file(tmp_path, "trained-on", "fx:a"))
+
+    assert _export(bundle, tmp_path, datasets, disclosure=disclosure) == 2
+
+    assert "corpus.json: phase would be lost" in capsys.readouterr().err
+
+
+def test_reports_what_the_records_leave_out(bundle, tmp_path, capsys):
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path)) == 0
+
+    records = {record["file"]: record for record in json.loads(capsys.readouterr().out)["records"]}
+    assert "source_revision" in records["corpus-a.jsonld"]["lossy_fields"]
+    assert "policy_decision" in records["model.jsonld"]["unsupported_fields"]
+
+
+def test_rejects_two_dataset_files_for_one_source(bundle, tmp_path, capsys):
+    datasets = [_dataset_file(tmp_path, "first", "fx:v"), _dataset_file(tmp_path, "second", "fx:v")]
+    datasets.append(_dataset_file(tmp_path, "trained-on", "fx:a"))
+
+    assert _export(bundle, tmp_path, datasets, disclosure="partial") == 2
+
+    assert "first.json and second.json both name the source_id fx:v" in capsys.readouterr().err
+
+
+def test_refuses_names_that_differ_only_in_case(bundle, tmp_path, capsys):
+    (tmp_path / "other").mkdir()
+    datasets = [_dataset_file(tmp_path / "other", "Model", "fx:a")]
+
+    assert _export(bundle, tmp_path, datasets, disclosure="partial") == 2
+
+    assert "two input files would write" in capsys.readouterr().err
+
+
+def test_leaves_nothing_behind_when_a_write_fails(bundle, tmp_path):
+    too_long_once_renamed = "x" * 250
+    datasets = [_dataset_file(tmp_path, "corpus-a", "fx:a"), _dataset_file(tmp_path, too_long_once_renamed, "fx:b")]
+
+    assert _export(bundle, tmp_path, datasets) == 2
+
+    assert not (tmp_path / "records").exists()
+    assert not [path for path in tmp_path.iterdir() if path.is_dir()]
+
+
+def test_refuses_an_output_inside_the_bundle(bundle, tmp_path, capsys):
+    copy = Path(shutil.copytree(bundle, tmp_path / "copy"))
+
+    assert _export(copy, tmp_path, _both_datasets(tmp_path), output=copy / "records") == 2
+
+    assert "inside the bundle" in capsys.readouterr().err
+    assert not (copy / "records").exists()
+
+
+def test_names_the_model_file_with_an_unknown_key(bundle, tmp_path, capsys):
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path), disclosur="complete") == 2
+
+    assert "model.json: unknown Sourcelume training metadata: disclosur" in capsys.readouterr().err
+
+
+def test_names_the_file_with_invalid_json(bundle, tmp_path, capsys):
+    broken = tmp_path / "corpus.json"
+    broken.write_text("{", encoding="utf-8")
+
+    assert _export(bundle, tmp_path, [broken], disclosure="partial") == 2
+
+    assert "corpus.json: invalid JSON" in capsys.readouterr().err
+
+
+def test_explains_that_a_bundle_without_a_training_run_cannot_be_exported(tmp_path, capsys):
+    imported = tmp_path / "imported"
+    imported.mkdir()
+    (imported / "config.json").write_text("{}", encoding="utf-8")
+    build_bundle_manifest(imported, records=[])
+
+    assert _export(imported, tmp_path, []) == 2
+
+    assert "the bundle has no training run" in capsys.readouterr().err
