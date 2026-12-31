@@ -338,3 +338,45 @@ def test_explains_that_a_bundle_without_a_training_run_cannot_be_exported(tmp_pa
     assert _export(imported, tmp_path, []) == 2
 
     assert "the bundle has no training run" in capsys.readouterr().err
+
+
+def test_refuses_an_output_inside_the_bundle_spelled_differently(bundle, tmp_path, capsys):
+    copy = Path(shutil.copytree(bundle, tmp_path / "copy"))
+    if not (tmp_path / "COPY").exists():
+        pytest.skip("needs a case-insensitive file system")
+
+    assert _export(copy, tmp_path, _both_datasets(tmp_path), output=tmp_path / "COPY" / "records") == 2
+
+    assert "inside the bundle" in capsys.readouterr().err
+    assert not (copy / "records").exists()
+
+
+def test_never_lets_one_record_replace_another(bundle, tmp_path, capsys):
+    # The same letter composed and decomposed: one file on some file systems, two on others.
+    datasets = []
+    for folder, stem, source_id in [("one", "corpus-\u00e9", "fx:a"), ("two", "corpus-e\u0301", "fx:b")]:
+        (tmp_path / folder).mkdir()
+        datasets.append(_dataset_file(tmp_path / folder, stem, source_id))
+
+    code = _export(bundle, tmp_path, datasets)
+
+    if code == 0:
+        assert len(list((tmp_path / "records").iterdir())) == 3
+    else:
+        assert "two input files would write" in capsys.readouterr().err
+        assert not (tmp_path / "records").exists()
+
+
+@pytest.mark.parametrize("phase", [False, 0])
+def test_rejects_a_phase_that_would_be_dropped_whatever_its_type(bundle, tmp_path, capsys, phase):
+    datasets = [_dataset_file(tmp_path, "corpus", "fx:v", phase=phase), _dataset_file(tmp_path, "trained-on", "fx:a")]
+
+    assert _export(bundle, tmp_path, datasets, disclosure="partial") == 2
+
+    assert "corpus.json: phase would be lost" in capsys.readouterr().err
+
+
+def test_rejects_false_content_urls(bundle, tmp_path, capsys):
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path), contentUrls=False) == 2
+
+    assert "model.json: contentUrls must be an object" in capsys.readouterr().err

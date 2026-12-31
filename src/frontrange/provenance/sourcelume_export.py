@@ -87,7 +87,7 @@ def _record_name(claim_file: Path) -> str:
 def _check_output(bundle: Path, output: Path, claim_files: Sequence[Path]) -> None:
     if output.exists():
         raise ValueError(f"output {output} already exists; refusing to overwrite")
-    if output.resolve().is_relative_to(bundle.resolve()):
+    if _is_inside(output, bundle):
         raise ValueError(f"output {output} is inside the bundle, which would no longer verify")
     names: set[str] = set()
     for claim_file in claim_files:
@@ -96,6 +96,13 @@ def _check_output(bundle: Path, output: Path, claim_files: Sequence[Path]) -> No
         if name.casefold() in names:
             raise ValueError(f"two input files would write {name}; rename one of them")
         names.add(name.casefold())
+
+
+def _is_inside(path: Path, directory: Path) -> bool:
+    """Compare the directories themselves, so another spelling does not hide it."""
+    return directory.is_dir() and any(
+        parent.exists() and parent.samefile(directory) for parent in path.resolve().parents
+    )
 
 
 def _load_bundle(bundle: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -136,7 +143,7 @@ def _read_model_claim(path: Path) -> dict[str, Any]:
         raise ValueError(f"{path.name}: trainingData is built from the dataset files")
     if claim.get("disclosure") not in (None, "", *_DISCLOSURES):
         raise ValueError(f"{path.name}: disclosure must be one of {', '.join(_DISCLOSURES)}")
-    if not isinstance(claim.get("contentUrls") or {}, dict):
+    if claim.get("contentUrls") not in (None, "", []) and not isinstance(claim["contentUrls"], dict):
         raise ValueError(f"{path.name}: contentUrls must be an object of bundle file to URL")
     return claim
 
@@ -175,7 +182,7 @@ def _check_phases_are_used(
 ) -> None:
     """A phase is part of a training data entry; without one it would be lost."""
     for claim in claims:
-        if claim.phase and (disclosure == "undisclosed" or claim.source_id not in counts):
+        if claim.phase not in (None, "", []) and (disclosure == "undisclosed" or claim.source_id not in counts):
             raise ValueError(
                 f"{claim.path.name}: phase would be lost, the model record does not list {claim.source_id}"
             )
@@ -223,7 +230,11 @@ def _write(output: Path, results: Mapping[Path, MappingResult]) -> dict[Path, Ma
         for claim_file, result in results.items():
             name = _record_name(claim_file)
             record = json.dumps(result.payload, sort_keys=True, indent=2) + "\n"
-            (staging / name).write_text(record, encoding="utf-8")
+            try:
+                with (staging / name).open("x", encoding="utf-8") as file:
+                    file.write(record)
+            except FileExistsError as error:
+                raise ValueError(f"two input files would write {name}; rename one of them") from error
             written[output / name] = result
         staging.rename(output)
     return written
