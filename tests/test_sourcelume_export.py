@@ -1,0 +1,244 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+"""``frontrange provenance sourcelume``: Sourcelume records from an exported bundle."""
+
+import json
+import shutil
+import socket
+from pathlib import Path
+
+import pytest
+
+from frontrange.cli import main
+from frontrange.config import model_recipe
+from frontrange.data import SequenceReader
+from frontrange.export import export_checkpoint
+from frontrange.prepare import prepare_splits
+from frontrange.tokenizer import TinyWordLevelTokenizer
+from frontrange.train import train
+
+pytestmark = pytest.mark.acceptance
+
+SCHEMAS = Path(__file__).parent / "data"
+CREATOR = [{"type": "schema:Organization", "name": "Example Org"}]
+MODEL = {
+    "identifier": "https://example.org/models/tiny",
+    "name": "Tiny model",
+    "creator": CREATOR,
+    "disclosure": "complete",
+}
+DATASET = {
+    "name": "Tiny corpus",
+    "license": "https://spdx.org/licenses/CC-BY-4.0.html",
+    "creator": CREATOR,
+    "contentCreated": "2020-01-01T00:00:00Z",
+    "added": "2026-01-02T00:00:00Z",
+    "custodyChain": [{"agent": "https://example.org/", "action": "collected", "startTime": "2026-01-02T00:00:00Z"}],
+}
+
+
+def _corpus(path, shift):
+    path.write_text("".join(
+        json.dumps({"text": " ".join(f"w{(i + row + shift) % 29}" for i in range(256))}) + "\n" for row in range(8)
+    ), encoding="utf-8")
+    return path
+
+
+def _exported_bundle(root, source_ids):
+    """Train a tiny model on two files plus one validation file and export it."""
+    prepare_splits(
+        root / "prepared",
+        train_path=[_corpus(root / "a.jsonl", 0), _corpus(root / "b.jsonl", 7)],
+        validation_path=_corpus(root / "v.jsonl", 13),
+        tokenizer=TinyWordLevelTokenizer(),
+        context_length=32,
+        source_descriptors=[{"source_id": name, "source": f"https://example.org/{name}"} for name in source_ids],
+    )
+    result = train(model_recipe("tiny", "llama"), SequenceReader(root / "prepared"), checkpoint_dir=root / "run", max_steps=6)
+    return export_checkpoint(result.checkpoint, root / "export")
+
+
+@pytest.fixture(scope="module")
+def bundle(tmp_path_factory):
+    return _exported_bundle(tmp_path_factory.mktemp("distinct"), ["fx:a", "fx:b", "fx:v"])
+
+
+def _json_file(path, content):
+    path.write_text(json.dumps(content), encoding="utf-8")
+    return path
+
+
+def _dataset_file(tmp_path, name, source_id, **overrides):
+    content = {**DATASET, "source_id": source_id, **overrides}
+    return _json_file(tmp_path / f"{name}.json", {key: value for key, value in content.items() if value is not None})
+
+
+def _export(bundle, tmp_path, datasets, **model):
+    arguments = ["provenance", "sourcelume", str(bundle), "--output", str(tmp_path / "records")]
+    arguments += ["--model", str(_json_file(tmp_path / "model.json", {**MODEL, **model}))]
+    for dataset in datasets:
+        arguments += ["--dataset", str(dataset)]
+    return main(arguments)
+
+
+def _record(tmp_path, name):
+    return json.loads((tmp_path / "records" / f"{name}.jsonld").read_text(encoding="utf-8"))
+
+
+def _schema_errors(payload, schema):
+    import jsonschema
+
+    validator = jsonschema.Draft202012Validator(
+        json.loads((SCHEMAS / schema).read_text()), format_checker=jsonschema.Draft202012Validator.FORMAT_CHECKER,
+    )
+    return [error.message for error in validator.iter_errors(payload)]
+
+
+def _both_datasets(tmp_path):
+    return [_dataset_file(tmp_path, "corpus-a", "fx:a"), _dataset_file(tmp_path, "corpus-b", "fx:b")]
+
+
+def test_writes_linked_valid_records_without_network(bundle, tmp_path, monkeypatch):
+    def no_network(*args, **kwargs):
+        raise AssertionError("the export must not open a socket")
+
+    monkeypatch.setattr(socket, "socket", no_network)
+
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path)) == 0
+
+    training = _record(tmp_path, "model")
+    datasets = [_record(tmp_path, "corpus-a"), _record(tmp_path, "corpus-b")]
+    assert [_schema_errors(record, "sourcelume-0.0.1.schema.json") for record in datasets] == [[], []]
+    assert _schema_errors(training, "sourcelume-training-0.0.1.schema.json") == []
+    assert {entry["dataset"] for entry in training["trainingData"]} == {record["id"] for record in datasets}
+    assert [entry["tokens"] for entry in training["trainingData"]] == [372, 372]
+
+
+def test_reports_a_missing_field_and_writes_nothing(bundle, tmp_path, capsys):
+    datasets = [_dataset_file(tmp_path, "corpus-a", "fx:a", license=None), _dataset_file(tmp_path, "corpus-b", "fx:b")]
+
+    assert _export(bundle, tmp_path, datasets) == 2
+
+    assert "corpus-a.json: missing license" in capsys.readouterr().err
+    assert not (tmp_path / "records").exists()
+
+
+def test_complete_lists_counted_sources_without_a_dataset_file(bundle, tmp_path, capsys):
+    assert _export(bundle, tmp_path, []) == 2
+
+    error = capsys.readouterr().err
+    assert "no dataset file for fx:a (372 tokens)" in error
+    assert "no dataset file for fx:b (372 tokens)" in error
+    assert "fx:v" not in error
+    assert not (tmp_path / "records").exists()
+
+
+def test_partial_accepts_a_subset(bundle, tmp_path):
+    datasets = [_dataset_file(tmp_path, "corpus-a", "fx:a")]
+
+    assert _export(bundle, tmp_path, datasets, disclosure="partial") == 0
+
+    assert [entry["tokens"] for entry in _record(tmp_path, "model")["trainingData"]] == [372]
+
+
+def test_undisclosed_omits_training_data(bundle, tmp_path):
+    assert _export(bundle, tmp_path, [], disclosure="undisclosed") == 0
+
+    assert "trainingData" not in _record(tmp_path, "model")
+
+
+def test_undisclosed_still_writes_the_dataset_records_it_was_given(bundle, tmp_path):
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path), disclosure="undisclosed") == 0
+
+    assert "trainingData" not in _record(tmp_path, "model")
+    assert _record(tmp_path, "corpus-a")["name"] == "Tiny corpus"
+
+
+def test_an_uncounted_source_gets_a_record_but_no_training_entry(bundle, tmp_path):
+    datasets = [*_both_datasets(tmp_path), _dataset_file(tmp_path, "held-out", "fx:v")]
+
+    assert _export(bundle, tmp_path, datasets) == 0
+
+    held_out = _record(tmp_path, "held-out")["id"]
+    assert held_out not in [entry["dataset"] for entry in _record(tmp_path, "model")["trainingData"]]
+
+
+@pytest.mark.parametrize("overrides, message", [
+    ({"source_id": "fx:unknown"}, "fx:unknown"),
+    ({"source_id": None}, "source_id"),
+])
+def test_rejects_a_dataset_file_that_names_no_input(bundle, tmp_path, capsys, overrides, message):
+    content = {**DATASET, "source_id": "fx:a", **overrides}
+    path = _json_file(tmp_path / "corpus.json", {key: value for key, value in content.items() if value is not None})
+
+    assert _export(bundle, tmp_path, [path], disclosure="partial") == 2
+
+    assert message in capsys.readouterr().err
+
+
+def test_rejects_training_data_written_into_the_model_file(bundle, tmp_path, capsys):
+    entries = [{"source_id": "fx:a", "dataset": "https://example.org/data"}]
+
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path), trainingData=entries) == 2
+
+    assert "model.json: trainingData is built from the dataset files" in capsys.readouterr().err
+
+
+def test_names_the_dataset_file_with_an_unknown_key(bundle, tmp_path, capsys):
+    datasets = [_dataset_file(tmp_path, "corpus-a", "fx:a", licence="typo")]
+
+    assert _export(bundle, tmp_path, datasets, disclosure="partial") == 2
+
+    assert "corpus-a.json: unknown Sourcelume metadata: licence" in capsys.readouterr().err
+
+
+def test_rejects_a_source_id_shared_by_several_inputs(tmp_path, capsys):
+    shared = _exported_bundle(tmp_path, ["fx:a", "fx:b", "fx:a"])
+
+    assert _export(shared, tmp_path, _both_datasets(tmp_path)) == 2
+
+    assert "several inputs share the source_id fx:a" in capsys.readouterr().err
+
+
+def test_rejects_a_modified_bundle(bundle, tmp_path, capsys):
+    modified = Path(shutil.copytree(bundle, tmp_path / "modified"))
+    with (modified / "config.json").open("a", encoding="utf-8") as config:
+        config.write(" ")
+
+    assert _export(modified, tmp_path, _both_datasets(tmp_path)) == 2
+
+    assert "config.json" in capsys.readouterr().err
+    assert not (tmp_path / "records").exists()
+
+
+def test_refuses_an_existing_output_directory(bundle, tmp_path, capsys):
+    (tmp_path / "records").mkdir()
+
+    assert _export(bundle, tmp_path, _both_datasets(tmp_path)) == 2
+
+    assert "already exists" in capsys.readouterr().err
+    assert list((tmp_path / "records").iterdir()) == []
+
+
+def test_refuses_two_input_files_with_the_same_stem(bundle, tmp_path, capsys):
+    (tmp_path / "other").mkdir()
+    datasets = [_dataset_file(tmp_path / "other", "model", "fx:a")]
+
+    assert _export(bundle, tmp_path, datasets, disclosure="partial") == 2
+
+    assert "model.jsonld" in capsys.readouterr().err

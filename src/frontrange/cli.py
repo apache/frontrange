@@ -102,7 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--model", choices=MODEL_ARCHITECTURES, default=None)
     show.add_argument("--config", type=Path)
 
-    provenance = commands.add_parser("provenance", help="inspect or verify an offline provenance bundle")
+    provenance = commands.add_parser("provenance", help="inspect, verify or export an offline provenance bundle")
     provenance_commands = provenance.add_subparsers(dest="provenance_command", required=True)
     inspect = provenance_commands.add_parser("inspect", help="read provenance without loading model weights")
     inspect.add_argument("path", type=Path)
@@ -112,6 +112,11 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--policy", type=Path, help="optional adopter policy JSON")
     verify.add_argument("--strict", action="store_true", help="fail incomplete or unevaluated optional evidence")
     verify.add_argument("--json", action="store_true", help="emit stable JSON")
+    sourcelume = provenance_commands.add_parser("sourcelume", help="write Sourcelume records offline; publishes nothing")
+    sourcelume.add_argument("path", type=Path, help="exported bundle")
+    sourcelume.add_argument("--model", type=Path, required=True, help="JSON object with the claims about the model")
+    sourcelume.add_argument("--dataset", type=Path, action="append", default=[], help="JSON object with source_id and the claims about that dataset")
+    sourcelume.add_argument("--output", type=Path, required=True, help="new directory for the records")
 
     federate = commands.add_parser("federate", help="run the offline local-process federation prototype")
     federate_commands = federate.add_subparsers(dest="federate_command", required=True)
@@ -414,6 +419,12 @@ def _main(argv: list[str] | None = None) -> int:
                 print(f"records: {len(result.get('records', []))}")
                 for record in result.get("records", []):
                     print(f"- {record.get('type')}: {record.get('id')}")
+            return 0
+        if args.provenance_command == "sourcelume":
+            from .provenance.sourcelume_export import export_sourcelume
+
+            written = export_sourcelume(args.path, args.model, args.dataset, args.output)
+            print(json.dumps({"output": str(args.output), "records": [path.name for path in written]}, sort_keys=True))
             return 0
         policy = load_policy(args.policy) if args.policy else None
         result = verify_bundle(args.path, policy=policy)

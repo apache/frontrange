@@ -43,12 +43,13 @@ usable models on organization-approved data, selecting supported model recipes,
 retaining auditable evidence, and eventually collaborating across organizations.
 First Model is the initial training milestone, not that whole product.
 
-**Where we are today:** Front Range has local shard hashes, tokenizer metadata,
-configuration, and checkpoint state, but no Sourcelume record generation,
-registry integration, or signed model-bound provenance. Sourcelume Sample already
-demonstrates a provenance exchange workflow that Front Range does not yet have.
-The [provenance proposal](roadmap/provenance.md) considers compatibility with
-Sourcelume rather than inventing a competing standard or claiming integration exists.
+**Where we are today:** Front Range records shard hashes, tokenizer metadata,
+configuration and checkpoint state, and can
+[write Sourcelume records](implementation/sourcelume.md#command) offline from an
+exported bundle. It has no verified registry integration and does not sign those
+records. Sourcelume Sample demonstrates publication and queries, which Front
+Range does not. The [provenance proposal](roadmap/provenance.md) considers
+compatibility with Sourcelume rather than inventing a competing standard.
 
 ## OLMo (Ai2)
 

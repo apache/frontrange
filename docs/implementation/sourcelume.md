@@ -93,6 +93,65 @@ counts. Missing required values are listed in `missing_fields`; no identity,
 disclosure, URL, or hash is guessed. Policy, preparation, execution-segment, and signature-trust
 evidence is reported as unsupported rather than silently discarded.
 
+## Command
+
+After training and export, this writes one record per input file. It works
+offline and publishes nothing.
+
+```bash
+frontrange provenance sourcelume ./export \
+    --model model.json --dataset corpus-a.json --dataset corpus-b.json \
+    --output ./sourcelume-records
+```
+
+`model.json` holds the claims about the model:
+
+```json
+{
+  "identifier": "https://example.org/models/tiny",
+  "name": "Tiny model",
+  "creator": [{"type": "schema:Organization", "name": "Example Org"}],
+  "disclosure": "complete"
+}
+```
+
+Each dataset file names one input of the bundle by `source_id` and holds the
+claims about it. `phase` goes into the model's `trainingData` entry; all other
+keys are the dataset metadata described above.
+
+```json
+{
+  "source_id": "hf:org/corpus@rev:train",
+  "phase": "pretraining",
+  "name": "Corpus A",
+  "license": "https://spdx.org/licenses/CC-BY-4.0.html",
+  "creator": [{"type": "schema:Organization", "name": "Example Org"}],
+  "contentCreated": "2020-01-01T00:00:00Z",
+  "added": "2026-01-02T00:00:00Z",
+  "origin": "https://example.org/corpus",
+  "custodyChain": [{"agent": "https://example.org/", "action": "collected", "startTime": "2026-01-02T00:00:00Z"}]
+}
+```
+
+The `source_id` is the one given to `frontrange prepare --source-descriptor`.
+Without a descriptor it is `local:<sha256 of the file>`, and the dataset file also
+has to supply `identifier` and `origin`. With `disclosure` set to `complete` and
+no dataset files, the command lists the IDs that need one.
+
+- The bundle has to verify with complete evidence.
+- `trainingData` is built from the dataset files. Sources without consumed
+  targets, such as validation data, get a dataset record but no entry.
+- `complete` needs a dataset file for every counted source, `partial` accepts a
+  subset, `undisclosed` writes no `trainingData`.
+- If anything required is missing, every gap is listed and nothing is written
+  (exit code 2). The output directory must not exist yet.
+- Records are named after their input files. Validate them against the
+  specification before publishing.
+
+Each `source_id` has to belong to exactly one input file. A dataset spread over
+several files, or training and validation data sharing an ID, is rejected; give
+each file its own ID. `share` is not supported.
+
 Sourcelume record IRIs use `urn:frontrange:<sha256>` over the record content
 without `id` and `created`, so corrected claims get a new IRI.
 

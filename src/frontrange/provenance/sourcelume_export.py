@@ -1,0 +1,176 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+"""Write Sourcelume records for an exported bundle and the producer's claims.
+
+Offline: the bundle supplies the local evidence, one JSON file per model and per
+dataset supplies the claims.  Nothing is published and nothing is guessed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+from .core import load_bundle_manifest, parse_json, verify_bundle
+from .exchange import MappingResult, to_sourcelume, to_sourcelume_training
+
+
+@dataclass(frozen=True)
+class _DatasetClaim:
+    """One dataset file: which input it describes and what it claims."""
+
+    path: Path
+    source_id: str
+    phase: str | None
+    metadata: dict[str, Any]
+
+
+def export_sourcelume(bundle: Path, model_file: Path, dataset_files: Sequence[Path], output: Path) -> list[Path]:
+    """Write one record per claim file into the new directory ``output``."""
+    _check_output(output, [model_file, *dataset_files])
+    manifest, records = _load_bundle(bundle)
+    model_claim = _read_model_claim(model_file)
+    claims = [_read_dataset_claim(path) for path in dataset_files]
+
+    counts = _token_counts(records)
+    disclosure = model_claim.get("disclosure")
+    uncovered = _uncovered_sources(counts, claims) if disclosure == "complete" else []
+
+    results = {claim.path: _dataset_record(records, claim) for claim in claims}
+    # No entries when the producer discloses none.  With sources uncovered the
+    # mapper would stop at the first gap; withholding the entries lets it still
+    # report what the model file itself lacks.
+    listed = [] if disclosure == "undisclosed" or uncovered else _training_data(claims, results, counts)
+    results[model_file] = to_sourcelume_training(
+        records, {**model_claim, "trainingData": listed}, manifest=manifest,
+    )
+    _require_complete(results, model_file, uncovered, counts)
+    return _write(output, results)
+
+
+def _check_output(output: Path, claim_files: Sequence[Path]) -> None:
+    if output.exists():
+        raise ValueError(f"output {output} already exists; refusing to overwrite")
+    names: set[str] = set()
+    for claim_file in claim_files:
+        name = _output_path(output, claim_file).name
+        if name in names:
+            raise ValueError(f"two input files would write {name}; rename one of them")
+        names.add(name)
+
+
+def _load_bundle(bundle: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Read the manifest and records of a bundle that verifies completely."""
+    check = verify_bundle(bundle)
+    if not check.ok or check.completeness["status"] != "complete":
+        layers = (check.schema, check.integrity, check.completeness)
+        reasons = [str(reason.get("message") or reason) for layer in layers for reason in layer.get("reasons", [])]
+        raise ValueError("bundle does not verify: " + "; ".join(dict.fromkeys(reasons)))
+    manifest = load_bundle_manifest(bundle)
+    records_dir = bundle / "provenance" / "records"
+    records = [parse_json((records_dir / f"{ref['id']}.json").read_bytes()) for ref in manifest["records"]]
+    return manifest, records
+
+
+def _read_object(path: Path) -> dict[str, Any]:
+    value = parse_json(path.read_bytes())
+    if not isinstance(value, dict):
+        raise ValueError(f"{path.name}: expected a JSON object")
+    return value
+
+
+def _read_model_claim(path: Path) -> dict[str, Any]:
+    claim = _read_object(path)
+    if "trainingData" in claim:
+        raise ValueError(f"{path.name}: trainingData is built from the dataset files")
+    return claim
+
+
+def _read_dataset_claim(path: Path) -> _DatasetClaim:
+    metadata = _read_object(path)
+    source_id = metadata.pop("source_id", None)
+    if not isinstance(source_id, str) or not source_id:
+        raise ValueError(f"{path.name}: source_id is required")
+    return _DatasetClaim(path, source_id, metadata.pop("phase", None), metadata)
+
+
+def _dataset_record(records: Sequence[Mapping[str, Any]], claim: _DatasetClaim) -> MappingResult:
+    matches = [r for r in records if r.get("type") == "input" and r.get("source_id") == claim.source_id]
+    if not matches:
+        raise ValueError(f"{claim.path.name}: the bundle has no input with source_id {claim.source_id}")
+    if len(matches) > 1:
+        raise ValueError(f"{claim.path.name}: several inputs share the source_id {claim.source_id}")
+    try:
+        return to_sourcelume(matches, claim.metadata)
+    except ValueError as error:
+        raise ValueError(f"{claim.path.name}: {error}") from error
+
+
+def _token_counts(records: Sequence[Mapping[str, Any]]) -> Mapping[str, int]:
+    """Consumed prediction targets per source; a bundle without a run has none."""
+    for record in records:
+        if record.get("type") == "run":
+            return record.get("actual_target_accounting", {}).get("source_target_counts", {})
+    return {}
+
+
+def _uncovered_sources(counts: Mapping[str, int], claims: Sequence[_DatasetClaim]) -> list[str]:
+    return sorted(set(counts) - {claim.source_id for claim in claims})
+
+
+def _training_data(
+    claims: Sequence[_DatasetClaim], results: Mapping[Path, MappingResult], counts: Mapping[str, int],
+) -> list[dict[str, Any]]:
+    """Link the model to the dataset records of the sources it was trained on.
+
+    A claim for a source without a count, such as validation data, still gets
+    its dataset record but is not training data.
+    """
+    return [
+        {"source_id": claim.source_id, "dataset": results[claim.path].payload["id"], "phase": claim.phase}
+        for claim in claims
+        if claim.source_id in counts
+    ]
+
+
+def _require_complete(
+    results: Mapping[Path, MappingResult], model_file: Path, uncovered: Sequence[str], counts: Mapping[str, int],
+) -> None:
+    """Name every gap at once, per input file, before anything is written."""
+    gaps = [f"{model_file.name}: no dataset file for {source} ({counts[source]} tokens)" for source in uncovered]
+    for claim_file, result in results.items():
+        missing = [field for field in result.missing_fields if not (uncovered and field == "trainingData")]
+        if missing:
+            gaps.append(f"{claim_file.name}: missing {', '.join(missing)}")
+    if gaps:
+        raise ValueError("\n".join(["nothing written, records are incomplete", *gaps]))
+
+
+def _output_path(output: Path, claim_file: Path) -> Path:
+    return output / f"{claim_file.stem}.jsonld"
+
+
+def _write(output: Path, results: Mapping[Path, MappingResult]) -> list[Path]:
+    output.mkdir(parents=True)
+    written = []
+    for claim_file, result in results.items():
+        path = _output_path(output, claim_file)
+        path.write_text(json.dumps(result.payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        written.append(path)
+    return written
