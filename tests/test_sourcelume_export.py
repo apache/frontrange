@@ -244,7 +244,7 @@ def test_rejects_a_source_id_shared_by_training_and_validation(tmp_path, capsys,
 
     assert _export(shared, tmp_path, _both_datasets(tmp_path)) == 2
 
-    assert "several inputs share the source_id fx:a" in capsys.readouterr().err
+    assert "cannot identify source_id fx:a as training-only shards" in capsys.readouterr().err
     assert not (tmp_path / "records").exists()
 
 

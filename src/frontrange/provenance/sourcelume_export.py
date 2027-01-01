@@ -231,8 +231,8 @@ def _dataset_record(records: Sequence[Mapping[str, Any]], claim: _DatasetClaim) 
         raise ValueError(f"{claim.path.name}: the bundle has no input with source_id {claim.source_id}")
     if not _can_group_inputs(records, matches):
         raise ValueError(
-            f"{claim.path.name}: several inputs share the source_id {claim.source_id} "
-            "and cannot be identified as training-only shards"
+            f"{claim.path.name}: cannot identify source_id {claim.source_id} as training-only shards; "
+            "it is also used outside the training split or the preparation evidence is incomplete"
         )
     try:
         return to_sourcelume(matches, claim.metadata)
