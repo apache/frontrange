@@ -79,3 +79,21 @@ def test_tiny_train_resume_evaluate_export(tmp_path, architecture):
     other = model_recipe("tiny", "gpt2" if architecture == "llama" else "llama")
     with pytest.raises(ValueError, match="model configuration"):
         train(other, dataset, resume=first.checkpoint, checkpoint_dir=tmp_path / f"cross-{architecture}")
+
+
+@pytest.mark.parametrize("accounting, message", [
+    (None, "actual_target_accounting must be an object"),
+    ({"source_target_counts": None}, "source_target_counts must be an object"),
+])
+def test_resume_rejects_unreadable_token_accounting(tmp_path, accounting, message):
+    from frontrange.config import model_recipe
+
+    config = model_recipe("tiny", "llama")
+    dataset, _ = _dataset(tmp_path)
+    first = train(config, dataset, checkpoint_dir=tmp_path / "checkpoints", max_steps=1)
+    payload = torch.load(first.checkpoint, map_location="cpu", weights_only=False)
+    payload["extra"]["provenance"]["run_record"]["actual_target_accounting"] = accounting
+    torch.save(payload, first.checkpoint)
+
+    with pytest.raises(ValueError, match=message):
+        train(config, dataset, resume=first.checkpoint, checkpoint_dir=tmp_path / "checkpoints", max_steps=2)

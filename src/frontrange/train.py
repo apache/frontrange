@@ -49,6 +49,7 @@ from .data import MMapTokenDataset, PCG64Sampler
 from .model import build_model, causal_loss
 from .parallel import ReplicaSet, validate_devices
 from .provenance import evaluate_policy, make_record, record_identity, sha256_file
+from .provenance.exchange import source_target_counts
 from .tokenizer import DeterministicTokenizer, tokenizer_snapshot
 
 
@@ -455,9 +456,7 @@ def train(
     prior_segments = _previous_segments(prior_provenance)
     source_target_totals: dict[str, int] = {}
     if prior_provenance and isinstance(prior_provenance.get("run_record"), Mapping):
-        prior_counts = prior_provenance["run_record"].get("actual_target_accounting", {}).get("source_target_counts", {})
-        if isinstance(prior_counts, Mapping):
-            source_target_totals.update({str(key): int(value) for key, value in prior_counts.items()})
+        source_target_totals.update(source_target_counts(prior_provenance["run_record"]) or {})
     scaler = torch.amp.GradScaler("cuda", enabled=config.training.precision == "fp16" and device.type == "cuda")
     autocast_enabled = config.training.precision in {"bf16", "fp16"} and device.type == "cuda"
     autocast_dtype = torch.bfloat16 if config.training.precision == "bf16" else torch.float16
