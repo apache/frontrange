@@ -21,9 +21,11 @@ import pytest
 
 from frontrange.provenance import (
     DuplicateKeyError,
+    ProvenanceError,
     build_bundle_manifest,
     canonical_bytes,
     inspect_bundle,
+    load_bundle_manifest,
     make_record,
     parse_json,
     record_identity,
@@ -193,6 +195,24 @@ def test_verify_rejects_unreadable_manifest_record_entries(tmp_path, mutate):
 
     assert not result.ok
     assert result.schema["status"] == "invalid"
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda manifest: manifest.pop("files"),
+        lambda manifest: manifest.update(files="abc"),
+        lambda manifest: manifest.update(files=["x"]),
+    ],
+    ids=["missing", "not-a-list", "string-entry"],
+)
+def test_loading_rejects_unreadable_manifest_file_entries(tmp_path, mutate):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    build_bundle_manifest(tmp_path)
+    _rewrite_manifest(tmp_path, mutate)
+
+    with pytest.raises(ProvenanceError, match="manifest files must be a list"):
+        load_bundle_manifest(tmp_path)
 
 
 def test_verify_rejects_a_non_string_manifest_path(tmp_path):
