@@ -102,11 +102,12 @@ def source_target_counts(run_record: Mapping[str, Any]) -> dict[str, int] | None
     return dict(counts)
 
 
-def _run_input_ids(run_record: Mapping[str, Any]) -> set[str]:
+def run_input_references(run_record: Mapping[str, Any]) -> list[str]:
+    """The records a run names as inputs; one record can be named more than once."""
     references = run_record.get("input_records", [])
     if not isinstance(references, list) or not all(isinstance(item, str) for item in references):
         raise ValueError("input_records must be a list of record IDs")
-    return set(references)
+    return references
 
 
 def to_sourcelume(records: Iterable[Mapping[str, Any]], metadata: Mapping[str, Any] | None = None) -> MappingResult:
@@ -199,7 +200,7 @@ def to_sourcelume_training(
             raise ValueError("run record has no source target counts")
         counts = {}
     inputs = [record for record in local_records if record.get("type") == "input"]
-    run_input_ids = _run_input_ids(run_record)
+    run_input_ids = set(run_input_references(run_record))
     entries = []
     seen_sources = set()
     for item in training_data:

@@ -30,7 +30,13 @@ import tempfile
 from typing import Any, Mapping, Sequence
 
 from .core import load_bundle_manifest, parse_json, verify_bundle
-from .exchange import MappingResult, source_target_counts, to_sourcelume, to_sourcelume_training
+from .exchange import (
+    MappingResult,
+    run_input_references,
+    source_target_counts,
+    to_sourcelume,
+    to_sourcelume_training,
+)
 
 
 _DISCLOSURES = ("complete", "partial", "undisclosed")
@@ -57,6 +63,8 @@ def export_sourcelume(
     _check_output(bundle, output, [model_file, *dataset_files])
     manifest, records = _load_bundle(bundle)
     counts = _token_counts(records)
+    # Read the references now, so that broken ones are not blamed on a claim file.
+    run_input_references(_run_record(records))
     model_claim = _read_model_claim(model_file)
     claims = [_read_dataset_claim(path) for path in dataset_files]
     _check_one_claim_per_source(claims)
@@ -120,9 +128,13 @@ def _load_bundle(bundle: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
 
 def _token_counts(records: Sequence[Mapping[str, Any]]) -> Mapping[str, int]:
     """Consumed prediction targets per source."""
+    return source_target_counts(_run_record(records)) or {}
+
+
+def _run_record(records: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
     for record in records:
         if record.get("type") == "run":
-            return source_target_counts(record) or {}
+            return record
     raise ValueError("the bundle has no training run; only a trained export can be described")
 
 
@@ -167,10 +179,7 @@ def _check_one_claim_per_source(claims: Sequence[_DatasetClaim]) -> None:
 
 def _can_group_inputs(records: Sequence[Mapping[str, Any]], inputs: Sequence[Mapping[str, Any]]) -> bool:
     """Group training shards or repeated references to one validation input."""
-    run = next(r for r in records if r["type"] == "run")
-    refs = run.get("input_records", [])
-    if not isinstance(refs, list):
-        return False
+    refs = run_input_references(_run_record(records))
     # Identical inputs share a stored record but the run retains both references.
     if len(inputs) == 1 and refs.count(inputs[0]["id"]) <= 1:
         return True
@@ -180,7 +189,7 @@ def _can_group_inputs(records: Sequence[Mapping[str, Any]], inputs: Sequence[Map
         return False
     prep = preparations[0]
     sources = prep.get("sources")
-    if not isinstance(sources, list) or not all(isinstance(ref, str) for ref in refs + sources):
+    if not isinstance(sources, list) or not all(isinstance(ref, str) for ref in sources):
         return False
     input_ids = {r["id"] for r in inputs}
     if not input_ids.issubset(refs) or not input_ids.issubset(sources):

@@ -470,3 +470,18 @@ def test_rejects_unreadable_input_references(tmp_path, capsys, input_records):
 
     assert "input_records must be a list of record IDs" in capsys.readouterr().err
     assert not (tmp_path / "records").exists()
+
+
+@pytest.mark.parametrize("input_records", [None, 5, [["nested"]]])
+def test_blames_unreadable_input_references_on_the_bundle(tmp_path, capsys, input_records):
+    handmade = tmp_path / "handmade"
+    handmade.mkdir()
+    (handmade / "config.json").write_text("{}", encoding="utf-8")
+    corpus = make_record("input", {"source_id": "fx:a", "content_sha256": "a" * 64})
+    run = {"run_id": "r1", "status": "completed", "segments": [], "input_records": input_records}
+    build_bundle_manifest(handmade, records=[corpus, make_record("run", run)])
+    dataset = _dataset_file(tmp_path, "corpus", "fx:a", origin="https://example.org/a")
+
+    assert _export(handmade, tmp_path, [dataset], disclosure="partial") == 2
+
+    assert capsys.readouterr().err == "frontrange: error: input_records must be a list of record IDs\n"
