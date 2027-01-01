@@ -235,3 +235,9 @@ artifacts/**/export/*.safetensors
 # Local training data and run outputs
 /prepared/
 /runs/
+
+#Tooling
+.claude/
+.idea/
+.junie
+uv.lock
