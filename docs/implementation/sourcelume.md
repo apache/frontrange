@@ -52,7 +52,7 @@ Metadata uses the Sourcelume field names and overrides the values taken from the
 record. Unknown keys are rejected. Required fields without a value are omitted
 and listed in `missing_fields`; such a draft does not validate, so do not
 publish it. Values are not checked for format. An optional field left empty
-(`null`, `""` or `[]`) is omitted from the record, in both mappings and in
+(`null`, `""`, `[]` or `{}`) is omitted from the record, in both mappings and in
 `trainingData` entries.
 
 Local records are not embedded. `source_revision`, `selection` and `terms` are

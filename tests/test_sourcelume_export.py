@@ -485,3 +485,11 @@ def test_blames_unreadable_input_references_on_the_bundle(tmp_path, capsys, inpu
     assert _export(handmade, tmp_path, [dataset], disclosure="partial") == 2
 
     assert capsys.readouterr().err == "frontrange: error: input_records must be a list of record IDs\n"
+
+
+def test_treats_an_empty_content_urls_object_as_not_stated(bundle, tmp_path):
+    datasets = [_dataset_file(tmp_path, "corpus", "fx:a", contentUrls={})]
+
+    assert _export(bundle, tmp_path, datasets, disclosure="partial") == 0
+
+    assert "distribution" not in _record(tmp_path, "corpus")

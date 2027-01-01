@@ -71,7 +71,7 @@ def _is_model(record: Mapping[str, Any]) -> bool:
 
 def _without_empty(values: Mapping[str, Any]) -> dict[str, Any]:
     """Drop fields nobody stated: Sourcelume omits them rather than accepting an empty value."""
-    return {key: value for key, value in values.items() if value not in (None, "", [])}
+    return {key: value for key, value in values.items() if value not in (None, "", [], {})}
 
 
 def _shard_distribution(inputs: list[Mapping[str, Any]], urls: Any) -> list[dict[str, str]]:
