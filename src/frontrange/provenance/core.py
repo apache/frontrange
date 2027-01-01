@@ -330,6 +330,7 @@ def load_bundle_manifest(root: str | Path) -> dict[str, Any]:
     value = _load_object(path)
     if not isinstance(value, Mapping):
         raise ProvenanceError("bundle manifest is not a JSON object")
+    # The format check must stay before the entry check: legacy sidecars have no files list.
     if value.get("format") != BUNDLE_FORMAT:
         raise UnsupportedVersionError("bundle has no supported completion manifest")
     _check_manifest_entries(value)
@@ -452,7 +453,7 @@ def inspect_bundle(root: str | Path) -> dict[str, Any]:
             })
     return {
         "format": manifest["format"],
-        "schema_version": manifest["schema_version"],
+        "schema_version": manifest.get("schema_version"),
         "artifact_id": manifest.get("artifact_id"),
         "artifact_type": manifest.get("artifact_type"),
         "files": manifest.get("files", []),

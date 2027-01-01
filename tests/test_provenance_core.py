@@ -211,3 +211,37 @@ def test_verify_rejects_a_non_string_manifest_path(tmp_path):
 
     assert not result.ok
     assert result.schema["status"] == "invalid"
+
+
+def test_inspect_reports_a_manifest_without_schema_version(tmp_path):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    build_bundle_manifest(tmp_path)
+
+    def mutate(manifest):
+        manifest.pop("schema_version")
+
+    _rewrite_manifest(tmp_path, mutate)
+
+    assert inspect_bundle(tmp_path)["schema_version"] is None
+
+
+def test_verify_and_inspect_keep_the_legacy_sidecar_contract(tmp_path):
+    """A sidecar-only bundle is unsupported, not malformed."""
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    build_bundle_manifest(tmp_path)
+    (tmp_path / "provenance-manifest.json").unlink()
+
+    assert verify_bundle(tmp_path).schema["status"] == "unsupported"
+    assert inspect_bundle(tmp_path)["legacy"] is True
+
+
+def test_verify_rejects_a_sidecar_that_is_not_an_object(tmp_path, capsys):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "trashpanda-provenance.json").write_text("[]", encoding="utf-8")
+
+    result = verify_bundle(tmp_path)
+
+    assert not result.ok
+    assert result.schema["status"] == "invalid"
+    assert main(["provenance", "inspect", str(tmp_path)]) == 2
+    assert "not a JSON object" in capsys.readouterr().err

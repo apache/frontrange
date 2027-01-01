@@ -340,3 +340,24 @@ def test_noise_threshold_is_for_two_single_runs():
     args = cli.build_parser().parse_args(["bench", "compare", "a", "b", "--noise", "n.json"])
     assert args.noise_k == cli.NOISE_K
     assert cli.build_parser().parse_args(["bench", "compare", "a", "b", "--noise-k", "2"]).noise_k == 2.0
+
+
+@pytest.mark.unit
+def test_local_bundle_identity_rejects_a_sidecar_that_is_not_an_object(tmp_path):
+    from frontrange.bench.scoring import _local_bundle_identity
+
+    (tmp_path / "trashpanda-provenance.json").write_text("[]", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not a JSON object"):
+        _local_bundle_identity(tmp_path)
+
+
+@pytest.mark.unit
+def test_local_bundle_identity_accepts_a_plain_legacy_sidecar(tmp_path):
+    from frontrange.bench.scoring import _local_bundle_identity
+
+    (tmp_path / "trashpanda-provenance.json").write_text(
+        '{"format": "trashpanda.export.provenance.v1"}', encoding="utf-8"
+    )
+
+    assert _local_bundle_identity(tmp_path) == {"kind": "trashpanda-export"}

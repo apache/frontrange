@@ -31,10 +31,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
-import json
 import math
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 try:
     import torch
@@ -181,7 +180,7 @@ def load_scorer(spec: str, *, device: str = "cpu", batch_size: int = 32, hash_we
 
 def _local_bundle_identity(root: Path) -> dict[str, str]:
     """Bind benchmark results only to a complete, verified local artifact."""
-    from ..provenance import COMPAT_MANIFEST_NAME, MANIFEST_NAME, load_bundle_manifest, verify_bundle
+    from ..provenance import COMPAT_MANIFEST_NAME, MANIFEST_NAME, load_bundle_manifest, parse_json, verify_bundle
 
     sidecar = root / COMPAT_MANIFEST_NAME
     if (root / MANIFEST_NAME).is_file():
@@ -201,7 +200,9 @@ def _local_bundle_identity(root: Path) -> dict[str, str]:
         raise ValueError("missing model bundle manifest")
     if sidecar.is_file():
         # Legacy exports used EOS as prefix but have no verifiable artifact ID.
-        metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+        metadata = parse_json(sidecar.read_bytes())
+        if not isinstance(metadata, Mapping):
+            raise ValueError("legacy sidecar is not a JSON object")
         if metadata.get("manifest") or metadata.get("artifact_id"):
             raise ValueError("missing model bundle manifest")
         return {"kind": "trashpanda-export"}
