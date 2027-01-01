@@ -86,11 +86,16 @@ def _shard_distribution(inputs: list[Mapping[str, Any]], urls: Any) -> list[dict
     return [{"contentUrl": urls[digest], "sha256": digest} for digest in sorted(digests)]
 
 
-def source_target_counts(run_record: Mapping[str, Any]) -> dict[str, int] | None:
-    """Consumed prediction targets per source, or ``None`` if the run records none."""
+def _token_accounting(run_record: Mapping[str, Any]) -> Mapping[str, Any]:
     accounting = run_record.get("actual_target_accounting", {})
     if not isinstance(accounting, Mapping):
         raise ValueError("actual_target_accounting must be an object")
+    return accounting
+
+
+def source_target_counts(run_record: Mapping[str, Any]) -> dict[str, int] | None:
+    """Consumed prediction targets per source, or ``None`` if the run records none."""
+    accounting = _token_accounting(run_record)
     if "source_target_counts" not in accounting:
         return None
     counts = accounting["source_target_counts"]
@@ -234,7 +239,7 @@ def to_sourcelume_training(
         missing_sources = sorted(set(counts) - seen_sources)
         if missing_sources:
             raise ValueError(f"complete disclosure missing counted sources: {', '.join(missing_sources)}")
-        committed = run_record.get("actual_target_accounting", {}).get("committed_targets")
+        committed = _token_accounting(run_record).get("committed_targets")
         actual = sum(entry["tokens"] for entry in entries)
         if committed is not None and actual != committed:
             raise ValueError(f"complete disclosure committed target mismatch: {actual} != {committed}")
