@@ -230,3 +230,48 @@ def test_command_requires_an_http_endpoint(records, registry, capsys, endpoint):
 def test_command_rejects_a_directory_without_records(tmp_path, registry, capsys):
     code, _, printed = _run(capsys, tmp_path, registry.url, "--send")
     assert code == 2 and "no .jsonld records" in printed
+
+
+
+def _no_proxies(monkeypatch):
+    """A proxy from the environment must not answer for a .invalid name."""
+    for name in ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_command_refuses_a_token_over_plain_http(records, capsys, monkeypatch):
+    """A bearer token must not cross the network in cleartext."""
+    _no_proxies(monkeypatch)
+    monkeypatch.setenv(TOKEN_ENV, "secret-token")
+    code, entries, printed = _run(capsys, records, "http://registry.invalid/records", "--send")
+    assert code == 2
+    assert entries == []
+    assert "plain http" in printed and "https" in printed
+    assert "secret-token" not in printed
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost"])
+def test_command_allows_a_token_on_a_loopback_address(records, registry, capsys, monkeypatch, host):
+    _no_proxies(monkeypatch)
+    monkeypatch.setenv(TOKEN_ENV, "secret-token")
+    endpoint = f"http://{host}:{registry.server.server_port}/records"
+    code, entries, _ = _run(capsys, records, endpoint, "--send")
+    assert (code, _statuses(entries)) == (0, _all_three("published", "published", "published"))
+    assert [authorization for *_, authorization in registry.requests] == ["Bearer secret-token"] * 3
+
+
+def test_command_previews_over_plain_http_without_sending(records, capsys, monkeypatch):
+    _no_proxies(monkeypatch)
+    monkeypatch.setenv(TOKEN_ENV, "secret-token")
+    code, entries, printed = _run(capsys, records, "http://registry.invalid/records")
+    assert (code, _statuses(entries)) == (0, _all_three("preview", "preview", "preview"))
+    assert "plain http" not in printed
+
+
+def test_command_does_not_refuse_https(records, capsys, monkeypatch):
+    _no_proxies(monkeypatch)
+    monkeypatch.setenv(TOKEN_ENV, "secret-token")
+    code, _, printed = _run(capsys, records, "https://registry.invalid/records", "--send")
+    assert code == 2
+    assert "could not reach the registry" in printed
+    assert "plain http" not in printed

@@ -171,7 +171,8 @@ frontrange provenance publish ./sourcelume-records \
 - The files are sent byte for byte. Read them before using `--send`; a
   VALIDATED record never changes in the registry.
 - A token is read from `FRONTRANGE_REGISTRY_TOKEN` and sent as a bearer token.
-  Use an `https` endpoint with it.
+  With `--send` it goes only to an `https` endpoint or a loopback address
+  (`localhost`, `127.0.0.1`, `::1`); plain `http` to another host is refused.
 - Datasets go first. The model is `not sent` unless every dataset was accepted,
   and the registry does not check this itself. If the registry cannot be
   reached, nothing further is tried.

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from http.client import HTTPException
+from ipaddress import ip_address
 import json
 from pathlib import Path
 from typing import Any, Mapping
@@ -49,10 +50,17 @@ def publish_directory(directory: Path, *, endpoint: str, token: str | None = Non
 
     All files are checked before the first request. The model is held back if a
     dataset was not accepted, and nothing further is tried once the registry
-    cannot be reached.
+    cannot be reached. A token goes only to an https endpoint or a loopback
+    address.
     """
-    if urlsplit(endpoint).scheme not in ("http", "https"):
+    parts = urlsplit(endpoint)
+    if parts.scheme not in ("http", "https"):
         raise ValueError(f"endpoint must be an http or https URL, got {endpoint!r}")
+    if send and token and parts.scheme == "http" and not _is_loopback(parts.hostname):
+        raise ValueError(
+            f"refusing to send a token over plain http to {endpoint}; "
+            "use an https endpoint or a loopback address such as localhost"
+        )
     records = _read_records(directory)
     entries = []
     blocked = unreachable = False
@@ -75,6 +83,18 @@ def publish_directory(directory: Path, *, endpoint: str, token: str | None = Non
 
 def all_accepted(report: Mapping[str, Any]) -> bool:
     return all(entry["status"] in _ACCEPTED for entry in report["records"])
+
+
+def _is_loopback(host: str | None) -> bool:
+    """Loopback hosts keep a token on this machine, even on plain http."""
+    if not host:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _read_records(directory: Path) -> list[_Record]:
