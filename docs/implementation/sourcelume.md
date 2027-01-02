@@ -156,6 +156,35 @@ has to supply `identifier`, `origin` and `added`. With `disclosure` set to
 - Value types are not checked here. Validate the records against the
   specification before publishing.
 
+## Publishing
+
+`provenance publish` sends the records of that directory to a registry. It only
+previews them unless `--send` is given.
+
+```bash
+frontrange provenance publish ./sourcelume-records \
+    --endpoint https://registry.example.org/records
+frontrange provenance publish ./sourcelume-records \
+    --endpoint https://registry.example.org/records --send
+```
+
+- The files are sent byte for byte. Read them before using `--send`; a
+  VALIDATED record never changes in the registry.
+- A token is read from `FRONTRANGE_REGISTRY_TOKEN` and sent as a bearer token.
+  With `--send` it goes only to an `https` endpoint or a loopback address
+  (`localhost`, `127.0.0.1`, `::1`); plain `http` to another host is refused.
+- Datasets go first. The model is `not sent` unless every dataset was accepted,
+  and the registry does not check this itself. If the registry cannot be
+  reached, nothing further is tried.
+- The command prints one status per record: `preview`, `published`,
+  `registered`, `failed` or `not sent`. A failed record carries the `reason` and,
+  for an `INCOMPLETE` record, the registry's validation `issues`.
+- `registered` means the registry already holds a VALIDATED record under this id
+  and did not change it. This makes it safe to repeat the command after a
+  partial failure.
+- The exit code is 2 if any record failed or was not sent.
+- Redirects are not followed. Give the final URL of the records resource.
+
 ### A dataset split across training files
 
 Give the training files the same `source_id` at preparation time and pass one
@@ -199,5 +228,7 @@ The Python helper `exchange.publish()` defaults to a local preview. With
 `recordStatus` set to `VALIDATED`. An `INCOMPLETE` record or a missing
 status yields `failed` even on HTTP 201. Check `response` for validation
 details. Malformed JSON and duplicate keys raise a `ProvenanceError`.
-A custom `transport` handles HTTP errors and returns the decoded registry
-response for the same `recordStatus` check.
+An HTTP error does not raise: the result adds `http_status` and is `failed`, or
+`registered` for a 409 that names a VALIDATED record. A failed connection
+raises `OSError` or `http.client.HTTPException`. A custom `transport` handles HTTP errors and returns the
+decoded registry response for the same `recordStatus` check.
