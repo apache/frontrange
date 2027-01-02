@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -117,6 +118,11 @@ def build_parser() -> argparse.ArgumentParser:
     sourcelume.add_argument("--model", type=Path, required=True, help="JSON object with the claims about the model")
     sourcelume.add_argument("--dataset", type=Path, action="append", default=[], help="JSON object with source_id and the claims about that dataset")
     sourcelume.add_argument("--output", type=Path, required=True, help="new directory for the records")
+
+    publisher = provenance_commands.add_parser("publish", help="send Sourcelume records to a registry; a preview unless --send")
+    publisher.add_argument("records", type=Path, help="directory written by 'provenance sourcelume'")
+    publisher.add_argument("--endpoint", required=True, help="records URL of the registry")
+    publisher.add_argument("--send", action="store_true", help="send the records; without it nothing leaves this machine")
 
     federate = commands.add_parser("federate", help="run the offline local-process federation prototype")
     federate_commands = federate.add_subparsers(dest="federate_command", required=True)
@@ -320,6 +326,7 @@ def _bench(args: Any) -> int:
 
 
 MEMORY_FRACTION_ENV = "FRONTRANGE_CUDA_MEMORY_FRACTION"
+REGISTRY_TOKEN_ENV = "FRONTRANGE_REGISTRY_TOKEN"
 
 
 def parse_memory_fraction(value: str | None) -> float | None:
@@ -341,7 +348,6 @@ def apply_memory_fraction(environ: Any = None) -> float | None:
     trainer sharing a card with an inference server (vLLM preallocates its
     share) fails with its own out-of-memory error instead of starving the
     server. Returns the fraction applied, or None."""
-    import os
 
     fraction = parse_memory_fraction((environ if environ is not None else os.environ).get(MEMORY_FRACTION_ENV))
     if fraction is None:
@@ -430,6 +436,14 @@ def _main(argv: list[str] | None = None) -> int:
             ]
             print(json.dumps({"output": str(args.output), "records": records}, sort_keys=True, indent=2))
             return 0
+        if args.provenance_command == "publish":
+            from .provenance.sourcelume_publish import all_accepted, publish_directory
+
+            report = publish_directory(
+                args.records, endpoint=args.endpoint, token=_registry_token(), send=args.send,
+            )
+            print(json.dumps(report, sort_keys=True, indent=2))
+            return 0 if all_accepted(report) else 2
         policy = load_policy(args.policy) if args.policy else None
         result = verify_bundle(args.path, policy=policy)
         output = result.to_dict()
@@ -527,6 +541,15 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
 
     raise AssertionError(f"unhandled command {args.command}")
+
+
+def _registry_token() -> str | None:
+    """Read the token from the environment, so that it never shows up in a process list."""
+    token = os.environ.get(REGISTRY_TOKEN_ENV, "").strip()
+    # An HTTP error about a bad header value would print the token.
+    if token and not (token.isascii() and token.isprintable() and " " not in token):
+        raise ValueError(f"{REGISTRY_TOKEN_ENV} contains spaces or characters that cannot be sent")
+    return token or None
 
 
 def main(argv: list[str] | None = None) -> int:

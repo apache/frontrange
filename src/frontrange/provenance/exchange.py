@@ -30,7 +30,8 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
-from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .core import SCHEMA_VERSION, canonical_bytes, make_record, parse_json, record_identity
 
@@ -291,6 +292,18 @@ def write_exchange(records: Iterable[Mapping[str, Any]], output: str | Path, met
     return result
 
 
+class _RefuseRedirects(HTTPRedirectHandler):
+    """A followed redirect drops the record and hands the token to another address."""
+
+    def redirect_request(self, *args: Any) -> None:
+        return None
+
+
+def urlopen(request: Request, timeout: float) -> Any:
+    """Like ``urllib.request.urlopen``, but without following redirects."""
+    return build_opener(_RefuseRedirects).open(request, timeout=timeout)
+
+
 def publish(
     exchange_path: str | Path,
     *,
@@ -299,7 +312,11 @@ def publish(
     dry_run: bool = True,
     transport: Callable[[str, Mapping[str, str], bytes], Any] | None = None,
 ) -> dict[str, Any]:
-    """Preview by default. Only a VALIDATED registry response confirms publication."""
+    """Preview by default. Only a VALIDATED registry response confirms publication.
+
+    ``registered`` means the registry already holds a VALIDATED record under this
+    id and keeps it unchanged. An HTTP error adds ``http_status``.
+    """
     payload = Path(exchange_path).read_bytes()
     identity = record_identity(json.loads(payload))
     result = {"status": "preview" if dry_run else "pending", "endpoint": endpoint, "identity": identity, "payload_sha256": hashlib.sha256(payload).hexdigest()}
@@ -313,14 +330,30 @@ def publish(
         response = transport(endpoint, headers, payload)
     else:
         request = Request(endpoint, data=payload, headers={**headers, "Authorization": f"Bearer {token}"} if token else headers, method="POST")
-        with urlopen(request, timeout=30) as reply:  # nosec B310 - endpoint is adopter-supplied and explicit
-            body = reply.read()
-            response = parse_json(body) if body else None
-            if reply.status not in (200, 201):
-                return {**result, "status": "failed", "response": response}
+        try:
+            with urlopen(request, timeout=30) as reply:  # nosec B310 - endpoint is adopter-supplied and explicit
+                body = reply.read()
+                response = parse_json(body) if body else None
+                if reply.status not in (200, 201):
+                    return {**result, "status": "failed", "response": response}
+        except HTTPError as error:
+            return {**result, **_refusal(error)}
     # The registry can store an INCOMPLETE record even on HTTP 201.
     validated = isinstance(response, Mapping) and response.get("recordStatus") == "VALIDATED"
     return {**result, "status": "published" if validated else "failed", "response": response}
+
+
+def _refusal(error: HTTPError) -> dict[str, Any]:
+    """Describe an HTTP error answer, whose body may or may not be JSON."""
+    with error:
+        body = error.read()
+    try:
+        response = parse_json(body) if body else None
+    except ValueError:
+        response = body.decode("utf-8", errors="replace")
+    # The registry never changes a VALIDATED record; other conflicts are failures.
+    registered = error.code == 409 and isinstance(response, Mapping) and response.get("recordStatus") == "VALIDATED"
+    return {"status": "registered" if registered else "failed", "http_status": error.code, "response": response}
 
 
 def exchange_record(result: MappingResult) -> dict[str, Any]:
