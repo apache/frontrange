@@ -60,13 +60,14 @@ organization had permission to use them remains its own decision.
 | [Pretrained model import](#import-a-pretrained-model) | Copy local or Hub safetensors weights and tokenizer files into a portable bundle for offline verification and benchmarking. |
 | Container images | `pascal` (CUDA 12.6) and `modern` (CUDA 13.0) images from one Dockerfile, a host test script through transformers and vLLM, CI publishing to GHCR, and Hugging Face publishing for exports. [Containers](docs/containers.md) |
 | Provenance-carrying checkpoints/exports | Versioned input/preparation/run/evaluation/artifact records, canonical identities, payload hashes, offline verification, and native HF export bundles. Adopters still provide policy/trust and interpret claims. [Implementation contract](docs/implementation/provenance.md) |
+| Optional Sourcelume exchange | Offline export of Sourcelume 0.0.1 dataset and training records and an explicit `provenance publish` command that reports the registry verdict; nothing publishes implicitly. [Integration boundary](docs/implementation/sourcelume.md) |
 | Local federated training prototype | Two local CPU participant processes, bounded round-local training, deterministic weighted averaging, crash-resumable file exchange, held-out evaluation, and portable round provenance using synthetic data. This is a research fixture, not a privacy guarantee or cross-machine service. [Federation implementation](docs/implementation/federation.md) · [Quickstart](docs/getting-started-federation.md) |
 
 ## What is next
 
 | Direction | Proposed implementation |
 | --- | --- |
-| Optional provenance integrations | Extend the implemented offline contract with additional standards mappings and adopter-controlled registry publication. [Integration boundary](docs/implementation/sourcelume.md) |
+| Optional provenance integrations | Additional standards mappings and adopter policy/trust tooling beyond the implemented Sourcelume export and explicit publish command. [Integration boundary](docs/implementation/sourcelume.md) |
 | More model architectures | Add explicit adapters for additional model families while preserving evidence and recovery contracts. [Supported models and roadmap](docs/models.md) · [Roadmap](docs/roadmap/model-selection.md) |
 | Federated training next steps | Extend the local fixture to cross-machine/cross-organization transport, authenticated participation, threat-model validation, secure aggregation/differential privacy, and larger-scale evaluation. These remain proposed capabilities. [Roadmap](docs/roadmap/federated-training.md) |
 
@@ -78,8 +79,9 @@ The [roadmap](docs/roadmap/README.md) tracks remaining first-model work.
 
 - **Apache Sourcelume Sample** demonstrates training-data provenance records and
   registry exchange. Front Range includes an optional, explicitly invoked
-  Sourcelume exchange adapter; local provenance and verification remain
-  independent of any registry.
+  Sourcelume exchange adapter and an explicit publish command; local provenance
+  and verification remain independent of any registry, and nothing publishes
+  implicitly.
 - **OLMo / OLMo-core** provide open models and research training infrastructure.
   Front Range's intended focus is the organization's approved inputs and evidence
   for *its* model, rather than another model family or general training framework.

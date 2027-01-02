@@ -46,10 +46,12 @@ First Model is the initial training milestone, not that whole product.
 **Where we are today:** Front Range records shard hashes, tokenizer metadata,
 configuration and checkpoint state, and can
 [write Sourcelume records](implementation/sourcelume.md#command) offline from an
-exported bundle. It has no verified registry integration and does not sign those
-records. Sourcelume Sample demonstrates publication and queries, which Front
-Range does not. The [provenance proposal](roadmap/provenance.md) considers
-compatibility with Sourcelume rather than inventing a competing standard.
+exported bundle. An explicit `provenance publish` command sends them to an
+adopter registry and reports the verdict; it does not sign those records. See
+[publishing](implementation/sourcelume.md#publishing). Sourcelume Sample
+demonstrates the full publication and query loop with its own tooling. The
+[provenance proposal](roadmap/provenance.md) considers compatibility with
+Sourcelume rather than inventing a competing standard.
 
 ## OLMo (Ai2)
 

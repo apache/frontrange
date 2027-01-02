@@ -57,9 +57,11 @@ Native Hugging Face loading should remain possible without executing custom code
    missing evidence, corrupt files, self-asserted claims, and verified signatures.
    Use explicit policy decisions for unknown or disallowed inputs. Verification
    must not silently label a dataset or model “safe.”
-5. **Interoperability.** Evaluate mapping to Sourcelume's dataset and training
-   records. Keep registry publication optional and separately authorized. A local
-   portable record should not require a public registry or disclosure of private data.
+5. **Interoperability.** Implemented for Sourcelume 0.0.1: dataset and training
+   record mapping plus an explicit, separately authorized publish command (see
+   [the integration boundary](../implementation/sourcelume.md)). Registry
+   publication remains optional; a local portable record does not require a
+   public registry or disclosure of private data.
 
 The implemented format, CLI, optional signing, and policy defaults are described
 in [the implementation contract](../implementation/provenance.md). Unknown,
@@ -73,7 +75,8 @@ elevated into a legal or safety conclusion merely to make a record look complete
 - How are approval withdrawal and new dataset concerns communicated for old artifacts?
 - How are inherited unknowns from pretrained weights represented?
 - What can be verified offline versus requiring a registry or approval service?
-- Which Sourcelume schema/version and optional signing/identity system should be used?
+- Which optional signing/identity system should be used? (The Sourcelume schema
+  version is pinned to 0.0.1 in the exchange adapter.)
 
 ## Acceptance evidence
 

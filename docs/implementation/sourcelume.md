@@ -185,6 +185,62 @@ frontrange provenance publish ./sourcelume-records \
 - The exit code is 2 if any record failed or was not sent.
 - Redirects are not followed. Give the final URL of the records resource.
 
+### Example
+
+The command prints one JSON report per run. The default is a preview that sends
+nothing and exits 0 (record ids and endpoint abbreviated):
+
+```console
+$ frontrange provenance publish ./sourcelume-records --endpoint https://registry.example.org/records
+{
+  "endpoint": "https://registry.example.org/records",
+  "records": [
+    {
+      "file": "corpus.jsonld",
+      "id": "urn:frontrange:af8b…",
+      "status": "preview"
+    },
+    {
+      "file": "model.jsonld",
+      "id": "urn:frontrange:11bd…",
+      "status": "preview"
+    }
+  ],
+  "sent": false
+}
+```
+
+With `--send` every record gets its verdict. Repeating the command reports
+`registered` and still exits 0. When a dataset is rejected, the report names the
+validation issues, the model stays `not sent`, and the exit code is 2:
+
+```console
+$ frontrange provenance publish ./sourcelume-records --endpoint https://registry.example.org/records --send
+{
+  "endpoint": "https://registry.example.org/records",
+  "records": [
+    {
+      "file": "corpus.jsonld",
+      "id": "urn:frontrange:af8b…",
+      "issues": [
+        "/: required property 'license' not found"
+      ],
+      "reason": "the registry did not confirm VALIDATED",
+      "record_status": "INCOMPLETE",
+      "status": "failed"
+    },
+    {
+      "file": "model.jsonld",
+      "id": "urn:frontrange:11bd…",
+      "status": "not sent"
+    }
+  ],
+  "sent": true
+}
+$ echo $?
+2
+```
+
 ### A dataset split across training files
 
 Give the training files the same `source_id` at preparation time and pass one

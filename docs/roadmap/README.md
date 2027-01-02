@@ -41,10 +41,11 @@ plus separate security/privacy and governance design; keeping data local is not
 by itself a confidentiality guarantee.
 
 The remaining proposed designs deliberately list open decisions and acceptance
-evidence. Provenance's local record schema and CLI, plus the bounded local
-federation fixture, are implemented; registry publication, adopter governance,
-cross-organization transport and privacy guarantees remain proposed rather than
-silently advertised as project authority.
+evidence. Provenance's local record schema and CLI, the bounded local
+federation fixture, and the Sourcelume record mapping with its explicit publish
+command are implemented; adopter governance, cross-organization transport and
+privacy guarantees remain proposed rather than silently advertised as project
+authority.
 
 First Model's exclusions keep that milestone small. They do not define permanent
 exclusions for Front Range's broader mission.
