@@ -19,6 +19,8 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from copy import deepcopy
+from dataclasses import replace
 from typing import Any
 
 from .config import ModelConfig
@@ -149,8 +151,7 @@ def _make_qwen3_config(config: ModelConfig) -> Any:
     return hf_config
 
 
-def make_hf_config(config: ModelConfig) -> Any:
-    """Build the native Transformers config for the selected architecture."""
+def _recipe_hf_config(config: ModelConfig) -> Any:
     _require_model_dependencies()
     if config.architecture == "llama":
         return _make_llama_config(config)
@@ -159,6 +160,53 @@ def make_hf_config(config: ModelConfig) -> Any:
     if config.architecture == "qwen3":
         return _make_qwen3_config(config)
     raise ValueError(f"unsupported model architecture {config.architecture!r}")
+
+
+def _constructor_kwargs(values: dict[str, Any]) -> dict[str, Any]:
+    # Transformers 5 groups RoPE settings, but both versions accept the 4.x
+    # constructor arguments. Let the native constructor validate and expand them.
+    rope = values.pop("rope_parameters", None)
+    if rope is None:
+        return values
+    if "rope_theta" in rope:
+        values["rope_theta"] = rope.pop("rope_theta")
+    values["rope_scaling"] = None if rope == {"rope_type": "default"} else rope
+    return values
+
+
+def _adapter_defaults(recipe: Any) -> dict[str, Any]:
+    # Only capture fields of our adapter. Exclude paths and auto_map from the source.
+    defaults = recipe.to_diff_dict()
+    defaults.pop("transformers_version", None)
+    defaults.pop("model_type", None)
+    defaults["pad_token_id"] = recipe.pad_token_id
+    return _constructor_kwargs(defaults)
+
+
+def supplied_model_config(config: ModelConfig, model: Any) -> ModelConfig:
+    """Keep native settings that cannot be recovered from the weight shapes."""
+    recipe = _recipe_hf_config(config)
+    if not isinstance(model, _model_class(config.architecture)):
+        raise ValueError(f"supplied model does not match the {config.architecture} architecture")
+    if count_parameters(model) != config.parameter_count():
+        raise ValueError("supplied model parameter count does not match the recipe")
+    defaults = _adapter_defaults(recipe)
+    actual = _constructor_kwargs(model.config.to_dict())
+    overrides = {k: v for k, v in actual.items() if k in defaults and v != defaults[k]}
+    return replace(config, hf_overrides=overrides)
+
+
+def make_hf_config(config: ModelConfig) -> Any:
+    """Build the native Transformers config for training and checkpoint readers."""
+    recipe = _recipe_hf_config(config)
+    if not config.hf_overrides:
+        return recipe
+    defaults = _adapter_defaults(recipe)
+    overrides = _constructor_kwargs(deepcopy(config.hf_overrides))
+    unknown = overrides.keys() - defaults.keys()
+    if unknown:
+        raise ValueError(f"unsupported {config.architecture} model settings: {sorted(unknown)}")
+    return type(recipe)(**(defaults | overrides))
 
 
 def _model_class(architecture: str) -> Any:

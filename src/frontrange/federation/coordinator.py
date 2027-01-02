@@ -81,7 +81,7 @@ class FederationCoordinator:
                 round_number=0,
                 parent_digest="",
                 config_digest=config.digest(include_paths=False),
-                model_digest=hashlib.sha256(canonical_bytes(config.model_config.model.__dict__)).hexdigest(),
+                model_digest=hashlib.sha256(canonical_bytes(config.model_config.to_dict()["model"])).hexdigest(),
                 tokenizer_identity=config.tokenizer_identity,
                 participant_ids=tuple(item.participant_id for item in config.participants),
                 local_steps=config.local_steps,

@@ -73,6 +73,13 @@ GPT-2 adapter or select the production recipe explicitly.
 - PCG64 generator state, permutation, epoch, and cursor;
 - Python, NumPy, Torch CPU and available CUDA RNG state.
 
+When you pass a compatible Transformers model to `train(..., model=...)`,
+the checkpoint records native settings that differ from the recipe, such as
+the activation function. Resume, evaluation, sampling, and export reuse
+these settings. For older checkpoints, pass the original model to
+`train(..., model=..., resume=...)` to recover its settings. Without that
+model, only the recipe defaults are available.
+
 The normal writer uses a temporary file, flush/fsync, and same-filesystem replace.
 SIGINT/SIGTERM handlers request a stop at an optimizer boundary; abrupt machine
 loss cannot save work still in memory. Resume loads the above state. Only load

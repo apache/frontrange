@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import json
 import math
@@ -46,7 +46,7 @@ except ImportError:  # pragma: no cover
 from .checkpoint import TrainingState, checkpoint_path, load_checkpoint, restore_rng_state, save_checkpoint
 from .config import Config, TrainingConfig
 from .data import MMapTokenDataset, PCG64Sampler
-from .model import build_model, causal_loss
+from .model import build_model, causal_loss, make_hf_config, supplied_model_config
 from .parallel import ReplicaSet, validate_devices
 from .provenance import evaluate_policy, make_record, record_identity, sha256_file
 from .provenance.exchange import source_target_counts
@@ -211,6 +211,39 @@ def _latest_checkpoint(path: str | Path) -> Path:
     return candidates[-1]
 
 
+def _checkpoint_model_config(payload: Mapping[str, Any], config: Config) -> dict[str, Any]:
+    saved_config = payload.get("config", {})
+    saved = dict(saved_config.get("model", {})) if isinstance(saved_config, Mapping) else {}
+    saved.setdefault("architecture", "llama")
+    # Older writers only knew the recipe. Let the caller supply the missing settings.
+    extra = payload.get("extra") or {}
+    if config.model.hf_overrides and not extra.get("hf_overrides_recorded"):
+        saved.setdefault("hf_overrides", config.model.hf_overrides)
+    return saved
+
+
+def _resolve_model_config(config: Config, model: Any, resume_path: Path | None) -> Config:
+    """Check compatibility before constructing a model or restoring any state."""
+    if model is not None:
+        config = replace(config, model=supplied_model_config(config.model, model))
+    if resume_path is None:
+        return config
+
+    metadata = torch.load(resume_path, map_location="cpu", weights_only=True)
+    if not isinstance(metadata, Mapping):
+        raise ValueError("checkpoint metadata is not a mapping")
+    saved_model = _checkpoint_model_config(metadata, config)
+    if "hf_overrides" in saved_model and saved_model["hf_overrides"] != config.model.hf_overrides:
+        restored = replace(config.model, hf_overrides=saved_model["hf_overrides"])
+        # Different Transformers releases can spell the same RoPE settings differently.
+        use_saved = model is None and not config.model.hf_overrides
+        if use_saved or make_hf_config(restored).to_dict() == make_hf_config(config.model).to_dict():
+            config = replace(config, model=restored)
+    if saved_model != config.to_dict()["model"]:
+        raise ValueError("checkpoint model configuration does not match current recipe")
+    return config
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -358,6 +391,8 @@ def train(
         if policy_decision.get("decision") == "deny":
             reasons = "; ".join(reason.get("message", reason.get("code", "unknown")) for reason in policy_decision.get("reasons", []))
             raise PermissionError(f"provenance policy denied training: {reasons}")
+    resume_path = _latest_checkpoint(resume) if resume else None
+    config = _resolve_model_config(config, model, resume_path)
     if model is None:
         seed_everything(config.training.seed, deterministic=config.runtime.deterministic)
         model = build_model(config.model, seed=config.training.seed)
@@ -386,26 +421,9 @@ def train(
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=lr_factor)
     sampler = PCG64Sampler(len(dataset), config.training.seed, repeat_data=config.training.repeat_data)
     state = TrainingState()
-    resume_path: Path | None = None
-    resume_payload: dict[str, Any] | None = None
     prior_provenance: Mapping[str, Any] | None = None
-    if resume:
-        resume_path = _latest_checkpoint(resume)
-        # Inspect the immutable configuration before applying any saved model,
-        # optimizer, scheduler, or RNG state. Legacy checkpoints omitted the
-        # architecture field and are defined to mean Llama.
-        saved_metadata = torch.load(resume_path, map_location="cpu", weights_only=True)
-        if not isinstance(saved_metadata, Mapping):
-            raise ValueError("checkpoint metadata is not a mapping")
-        saved_config = saved_metadata.get("config", {})
-        saved_model = dict(saved_config.get("model", {})) if isinstance(saved_config, Mapping) else {}
-        saved_model.setdefault("architecture", "llama")
-        expected_model = config.to_dict()["model"]
-        if saved_model != expected_model:
-            raise ValueError("checkpoint model configuration does not match current recipe")
-        del saved_metadata
+    if resume_path is not None:
         payload = load_checkpoint(resume_path, model=model, optimizer=optimizer, map_location=str(device))
-        resume_payload = payload
         state = TrainingState.from_dict(payload["state"])
         sampler.load_state_dict(payload["sampler"])
         prior_provenance = payload.get("extra", {}).get("provenance") if isinstance(payload.get("extra"), Mapping) else None
@@ -417,9 +435,8 @@ def train(
         if payload.get("rng"):
             restore_rng_state(payload["rng"])
         saved_config = payload.get("config", {})
-        normalized_saved_model = dict(saved_config.get("model", {})) if isinstance(saved_config, Mapping) else {}
-        normalized_saved_model.setdefault("architecture", "llama")
-        if normalized_saved_model != config.to_dict()["model"] or saved_config.get("training") != config.to_dict()["training"]:
+        expected = config.to_dict()
+        if _checkpoint_model_config(payload, config) != expected["model"] or saved_config.get("training") != expected["training"]:
             raise ValueError("checkpoint model/training configuration does not match current recipe")
 
     destination = Path(checkpoint_dir or config.runtime.checkpoint_dir or config.runtime.output_dir)
@@ -605,7 +622,8 @@ def _save_training_checkpoint(
         tokenizer_snapshot=tokenizer_snapshot(tokenizer).to_dict(),
         tokenizer_files=tokenizer_files,
         data_identity=dataset.manifest.get("identity"),
-        extra={"provenance": dict(provenance)} if provenance is not None else None,
+        # Distinguish known recipe defaults from a legacy checkpoint with no native settings.
+        extra={"hf_overrides_recorded": True, "provenance": dict(provenance or {})},
     )
 
 

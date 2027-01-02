@@ -17,18 +17,24 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 import random
 
+import numpy as np
 import pytest
 import torch
-import numpy as np
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from frontrange.checkpoint import restore_rng_state
+from frontrange.cli import _checkpoint_model
 from frontrange.config import model_recipe
 from frontrange.data import SequenceReader
+from frontrange.export import export_checkpoint
+from frontrange.model import build_model, make_hf_config
+from frontrange.tokenizer import TinyWordLevelTokenizer
 from frontrange.train import train
-from frontrange.checkpoint import restore_rng_state
-from frontrange.model import build_model
 
 from .helpers import make_prepared_fixture
 
@@ -68,6 +74,7 @@ def test_split_resume_matches_uninterrupted_training(architecture: str, tmp_path
     assert uninterrupted.sampler.state_dict() == resumed.sampler.state_dict()
     full_payload = torch.load(uninterrupted.checkpoint, map_location="cpu", weights_only=True)
     resumed_payload = torch.load(resumed.checkpoint, map_location="cpu", weights_only=True)
+    assert "hf_overrides" not in resumed_payload["config"]["model"]
     _assert_nested_equal(full_payload["rng"], resumed_payload["rng"], "rng")
     restore_rng_state(full_payload["rng"])
     draws_full = (random.random(), float(np.random.random()), torch.rand(3))
@@ -78,6 +85,84 @@ def test_split_resume_matches_uninterrupted_training(architecture: str, tmp_path
 
     complete = train(config, dataset, resume=resumed.checkpoint, checkpoint_dir=tmp_path / "split", max_steps=6)
     assert complete.state.to_dict() == resumed.state.to_dict()
+
+
+@pytest.mark.parametrize(("architecture", "setting", "value"), [
+    ("llama", "hidden_act", "gelu"),
+    ("gpt2", "activation_function", "relu"),
+    ("qwen3", "hidden_act", "gelu"),
+    ("llama", "rope_theta", 4321.0),
+    ("qwen3", "rope_theta", 4321.0),
+])
+def test_supplied_model_survives_resume_and_export(architecture, setting, value, tmp_path):
+    config = model_recipe("tiny", architecture)
+    dataset = SequenceReader(make_prepared_fixture(tmp_path / "input"))
+    native = make_hf_config(config.model)
+    # The same weight shapes can implement different functions.
+    if setting == "rope_theta" and hasattr(native, "rope_parameters"):
+        native.rope_parameters[setting] = value
+    else:
+        setattr(native, setting, value)
+    native.name_or_path = "/private/model"
+    model = AutoModelForCausalLM.from_config(native)
+    expected = train(config, dataset, model=deepcopy(model), checkpoint_dir=tmp_path / "full", max_steps=2)
+    first = train(config, dataset, model=model, checkpoint_dir=tmp_path / "start", max_steps=1)
+    with pytest.raises(ValueError, match="model configuration"):
+        train(config, dataset, model=build_model(config.model), resume=first.checkpoint, checkpoint_dir=tmp_path / "bad")
+    resumed = train(config, dataset, resume=first.checkpoint, checkpoint_dir=tmp_path / "resume", max_steps=2)
+    _assert_nested_equal(expected.model.state_dict(), resumed.model.state_dict())
+
+    saved, restored, tokenizer = _checkpoint_model(resumed.checkpoint)
+    # The on-disk spelling must agree across Transformers 4 and 5.
+    assert saved.model.hf_overrides == {setting: value}
+    export = export_checkpoint(resumed.checkpoint, tmp_path / "export")
+    exported = AutoModelForCausalLM.from_pretrained(export, local_files_only=True)
+    exported_tokenizer = AutoTokenizer.from_pretrained(export, local_files_only=True)
+    prompt = "w1 w2 w3 w4"
+    ids = torch.tensor([TinyWordLevelTokenizer().encode(prompt)])
+    restored_ids = torch.tensor([tokenizer.encode(prompt)])
+    exported_ids = exported_tokenizer(prompt, add_special_tokens=False, return_tensors="pt").input_ids
+    assert torch.equal(ids, restored_ids)
+    assert torch.equal(ids, exported_ids)
+    with torch.no_grad():
+        logits = expected.model.eval()(ids).logits
+        torch.testing.assert_close(restored.eval()(restored_ids).logits, logits)
+        torch.testing.assert_close(exported.eval()(exported_ids).logits, logits)
+    assert "/private/model" not in (export / "trashpanda-provenance.json").read_text()
+
+
+def test_resume_compares_effective_rope_settings(tmp_path: Path):
+    config = model_recipe("tiny")
+    data = SequenceReader(make_prepared_fixture(tmp_path / "input"))
+    nested = {"rope_parameters": {"rope_type": "default", "rope_theta": 4321.0}}
+    recorded = replace(config, model=replace(config.model, hf_overrides=nested))
+    first = train(recorded, data, checkpoint_dir=tmp_path / "start", max_steps=1)
+    resumed = train(config, data, model=first.model, resume=first.checkpoint,
+                    checkpoint_dir=tmp_path / "resume", max_steps=2)
+    assert resumed.state.update_step == 2
+
+
+def test_legacy_checkpoint_can_resume_with_original_model(tmp_path: Path):
+    config = model_recipe("tiny")
+    data = SequenceReader(make_prepared_fixture(tmp_path / "input"))
+    native = make_hf_config(config.model)
+    native.hidden_act = "gelu"
+    model = AutoModelForCausalLM.from_config(native)
+    expected = train(config, data, model=deepcopy(model), checkpoint_dir=tmp_path / "full", max_steps=2)
+    first = train(config, data, model=model, checkpoint_dir=tmp_path / "start", max_steps=1)
+    payload = torch.load(first.checkpoint, map_location="cpu", weights_only=True)
+    payload["config"]["model"].pop("hf_overrides")
+    payload["extra"].pop("hf_overrides_recorded", None)
+    legacy = tmp_path / "legacy.pt"
+    torch.save(payload, legacy)
+
+    resumed = train(config, data, model=model, resume=legacy, checkpoint_dir=tmp_path / "resume", max_steps=2)
+    _assert_nested_equal(expected.model.state_dict(), resumed.model.state_dict())
+    assert _checkpoint_model(resumed.checkpoint)[1].config.hidden_act == "gelu"
+
+    default = train(config, data, checkpoint_dir=tmp_path / "default", max_steps=1)
+    with pytest.raises(ValueError, match="model configuration"):
+        train(config, data, model=model, resume=default.checkpoint, checkpoint_dir=tmp_path / "bad")
 
 
 def test_resume_restores_rng_and_rejects_architecture_change(tmp_path: Path):

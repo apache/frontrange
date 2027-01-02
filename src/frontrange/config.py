@@ -53,6 +53,7 @@ class ModelConfig:
     rms_norm_eps: float = 1e-5
     tie_embeddings: bool = True
     architecture: str = "llama"
+    hf_overrides: dict[str, Any] = field(default_factory=dict, hash=False)
 
     def __post_init__(self) -> None:
         for name in ("vocab_size", "num_layers", "hidden_size", "intermediate_size", "context_length", "num_attention_heads"):
@@ -210,7 +211,10 @@ class Config:
         return self.training.repeat_data
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        value = asdict(self)
+        if not self.model.hf_overrides:
+            del value["model"]["hf_overrides"]  # Preserve existing recipe digests.
+        return value
 
 
 TRAINING_OVERRIDE_KEYS = frozenset({"token_budget", "microbatch_size", "learning_rate", "repeat_data", "seed"})
