@@ -34,6 +34,7 @@ organizational supply-chain assurances are separate claims.
 | State persistence | [`checkpoint.py`](../../src/frontrange/checkpoint.py) | [Recovery and limitations](training.md) |
 | Evaluation and native HF files | [`evaluate.py`](../../src/frontrange/evaluate.py), [`export.py`](../../src/frontrange/export.py) | [Evaluation/export](export.md) |
 | Metadata across these boundaries | `frontrange.provenance`, manifests, checkpoint payloads, metrics | [Portable provenance](provenance.md) |
+| Optional Sourcelume exchange | `frontrange.provenance.exchange`, `sourcelume_export`, `sourcelume_publish` | [Sourcelume interoperability](sourcelume.md) |
 | Local federation protocol | `frontrange.federation.config`, `bundles`, `participant`, `aggregate`, `coordinator`, `runner` | [Federation implementation](federation.md), [Federation quickstart](../getting-started-federation.md) |
 
 ## Validation boundaries
